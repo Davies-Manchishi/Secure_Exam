@@ -1,8 +1,15 @@
-# Exam Proctor Prototype
+# SecureExam — unified exam proctor prototype
 
-A working prototype that flags suspicious exam activity and reports it live to a **lecturer-only** dashboard.
+One server, one **lecturer-only** dashboard, and **two student clients** that both report into the same live feed, results table and grading:
 
-It supports the case you asked about: a lecturer can create an exam session that is linked to an external exam (e.g. Moodle or Google Forms), share a tracked student link, and monitor flagged events for that exam. Only the lecturer (logged in) can see the dashboard/feed.
+| Student client | Best for | What it gives |
+|---|---|---|
+| **Browser link** (`/exam.html?examId=...&token=...`) | Remote students, no install | Copy/paste, tab switch, focus loss, split screen, screenshot shortcuts, dynamic watermark, optional fullscreen and timer |
+| **Kiosk desktop client** (`secureexam-prototype/`, Electron) | Exam labs / installed laptops | Fullscreen kiosk request, dynamic watermark, focus/minimize/fullscreen-exit review signals, emergency exit |
+
+Both clients use the **same unique student link and token**, the same exam questions, the same time limit, and the same answer keys. The dashboard's **Submissions & results** table shows a **Client** column (`web` or `kiosk`) alongside score, percentage, completion, flag count and Clean/Flagged status.
+
+It also supports external exams (Moodle or Google Forms) via a monitored wrapper link or the `/embed.js` snippet. Only the lecturer (logged in) can see the dashboard/feed.
 
 ## What it detects (working)
 
@@ -10,7 +17,9 @@ It supports the case you asked about: a lecturer can create an exam session that
 - **Window/app focus loss**: `blur`/focus signals.
 - **Copy / Cut / Paste**: clipboard events (target, size, paste preview).
 - **Screenshot/print shortcuts**: Print Screen, macOS `Cmd+Shift+3/4/5`, Windows `Win+Shift+S`, `Ctrl/Cmd+P`.
-- **Other signals**: right-click context menu, page close/navigation attempt, session start/submission.
+- **Other signals**: right-click context menu, page close/navigation attempt, split screen/window resize, fullscreen exit, session start/submission.
+- **Kiosk client signals**: lost focus, minimized, left fullscreen, emergency exit.
+- **Deterrent**: dynamic per-session watermark (`SECUREEXAM | student ID | session code`) on both clients while the exam is active.
 
 Events are sent to the server and pushed live to the lecturer dashboard (WebSocket). Events are scoped by `examId` and student.
 
@@ -21,8 +30,9 @@ You don’t have to use Google Forms or Moodle. In the lecturer dashboard:
 1. Create an exam, choose **Hosted on this prototype page**, and leave **External exam URL** empty.
 2. Enter the questions in **Questions for hosted exam**, one question per line. Add marks in the line if you want, e.g. `1. Explain RAM vs ROM. (5 marks)`.
 3. (Optional) Enter **Answer keys**, one per question, using `|` to separate accepted keywords, e.g. `volatile|primary`. Leave blank to mark manually later.
-4. Generate a student link for each student.
-5. Students open their link, enter name/ID, start the session, answer on this site, and click **Submit answers**.
+4. (Optional) Enter a **Time limit in minutes** — the browser exam and the kiosk client both count down and auto-submit when it expires (kiosk defaults to 5 minutes if blank).
+5. Generate a student link for each student.
+6. Students either open that link in the browser, or paste it into the **SecureExam kiosk client** (`secureexam-prototype/`), enter name/ID, start, answer and submit.
 
 Because the exam runs on your own page, copy/cut/paste, tab switches, focus loss, screenshot/print shortcuts, and split-screen/resize are all detectable.
 

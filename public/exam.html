@@ -45,6 +45,11 @@
     .external-box a { color:#1d4ed8; font-weight:600; word-break:break-all; }
     .small { font-size:12px; color:var(--muted); line-height:1.5; }
     code { background:#f3f4f6; padding:1px 5px; border-radius:4px; }
+    .timer-pill { display:inline-flex; align-items:center; gap:8px; padding:6px 12px; border-radius:999px; background:#1f2937; font-size:13px; font-variant-numeric:tabular-nums; }
+    .timer-pill strong { font-size:15px; color:#6fe3bd; }
+    #exam-watermark { position:fixed; inset:0; z-index:9999; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(5,1fr); align-items:center; justify-items:center; pointer-events:none; overflow:hidden; user-select:none; }
+    #exam-watermark span { color:rgba(15,40,55,.26); font-size:clamp(10px,1.3vw,18px); font-weight:bold; white-space:nowrap; transform:rotate(-25deg); }
+    #exam-watermark[hidden] { display:none !important; }
   </style>
 </head>
 <body>
@@ -54,10 +59,12 @@
       <div id="examSub" class="muted" style="color:#9ca3af; margin-top:4px;">Proctored session — activity is monitored</div>
     </div>
     <div class="topbar-actions">
+      <span id="timerPill" class="timer-pill" style="display:none;">TIME LEFT <strong id="timerText">--:--</strong></span>
       <span class="status-pill"><span id="statusDot" class="dot"></span><span id="statusText">On exam page</span></span>
       <a class="link" href="/lecturer.html" target="_blank">Lecturer dashboard</a>
     </div>
   </header>
+  <div id="exam-watermark" hidden aria-hidden="true"></div>
 
   <div class="wrap">
     <div class="card">
@@ -125,6 +132,11 @@
       layoutBaseH: null,
       lastLayoutType: '',
       lastLayoutAt: 0,
+      watermarkCode: '',
+      wasFullscreen: false,
+      deadline: null,
+      timerId: null,
+      submitting: false,
     };
 
     const statusDot = document.getElementById('statusDot');
@@ -134,6 +146,28 @@
     const submitBtn = document.getElementById('submitBtn');
 
     function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+    // Dynamic student watermark (from the SecureExam kiosk client).
+    function updateWatermark(active) {
+      const layer = document.getElementById('exam-watermark');
+      layer.hidden = !active;
+      if (!active) return;
+      if (!state.watermarkCode) {
+        const bytes = new Uint8Array(4);
+        if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+        else bytes.forEach((_, i) => { bytes[i] = Math.floor(Math.random() * 256); });
+        state.watermarkCode = Array.from(bytes).map(n => n.toString(16).padStart(2, '0')).join('').toUpperCase();
+      }
+      const label = 'SECUREEXAM | ' + state.studentId + ' | ' + state.watermarkCode;
+      if (layer.childElementCount !== 15 || layer.firstElementChild?.textContent !== label) {
+        layer.replaceChildren();
+        for (let i = 0; i < 15; i++) {
+          const span = document.createElement('span');
+          span.textContent = label;
+          layer.appendChild(span);
+        }
+      }
+    }
 
     function setStatus(away) {
       statusDot.classList.toggle('away', !!away);
@@ -152,7 +186,7 @@
             token: state.token,
             studentId: state.studentId,
             studentName: state.studentName,
-            type, detail, severity: severity || 'warning', source: 'wrapper'
+            type, detail, severity: severity || 'warning', source: 'web'
           })
         });
       } catch (e) { console.error('Failed to send flag', e); }
@@ -239,6 +273,24 @@
         document.getElementById('externalArea').style.display = 'block';
       } else {
         document.getElementById('examArea').style.display = 'block';
+      }
+      updateWatermark(true);
+      // Request fullscreen kiosk-style view (browser may require user permission).
+      try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (e) { console.warn('Fullscreen not available', e); }
+      const mins = Number(state.exam && state.exam.durationMinutes) || 0;
+      if (mins > 0) {
+        state.deadline = Date.now() + mins * 60000;
+        document.getElementById('timerPill').style.display = 'inline-flex';
+        const tick = async () => {
+          const left = Math.max(0, Math.ceil((state.deadline - Date.now()) / 1000));
+          document.getElementById('timerText').textContent = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
+          if (left <= 0 && state.started && !state.submitting) {
+            clearInterval(state.timerId);
+            await submitExam('Time expired — answers submitted automatically.');
+          }
+        };
+        tick();
+        state.timerId = setInterval(tick, 1000);
       }
       await registerStudent();
       await sendFlag('session_started', 'Student started the proctored exam session.', 'info');
@@ -327,7 +379,10 @@
       try { navigator.sendBeacon('/api/public/flags', new Blob([JSON.stringify({ examId, token: state.token, studentId: state.studentId, studentName: state.studentName, type:'page_unload', detail:'Student attempted to close or navigate away from the exam page.', severity:'danger', source:'wrapper' })], {type:'application/json'})); } catch {}
     });
 
-    submitBtn.addEventListener('click', async () => {
+    async function submitExam(reason) {
+      if (!state.started || state.submitting) return;
+      state.submitting = true;
+      clearInterval(state.timerId);
       const fields = [...document.querySelectorAll('#questionsContainer textarea')];
       const answers = fields.map((t) => t.value);
       const answered = answers.filter((a) => a.trim()).length;
@@ -340,15 +395,31 @@
             token: state.token,
             studentId: state.studentId,
             studentName: state.studentName,
+            source: 'web',
             answers,
           }),
         });
       } catch (e) {
         console.error('Failed to store answers', e);
       }
-      await sendFlag('submission','Student submitted exam answers (' + answered + ' answered).','info');
-      document.getElementById('submitMsg').textContent = 'Submitted.';
+      await sendFlag('submission', (reason || 'Student submitted exam answers') + ' (' + answered + ' answered).', 'info');
+      document.getElementById('submitMsg').textContent = reason || 'Submitted.';
       submitBtn.disabled = true;
+      updateWatermark(false);
+      if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch (e) {} }
+    }
+
+    submitBtn.addEventListener('click', () => submitExam());
+
+    document.addEventListener('fullscreenchange', () => {
+      if (!state.started || state.submitting) return;
+      if (document.fullscreenElement) {
+        state.wasFullscreen = true;
+        sendFlag('fullscreen_entered', 'Student entered fullscreen exam view.', 'info');
+      } else if (state.wasFullscreen) {
+        state.wasFullscreen = false;
+        sendFlag('fullscreen_exit', 'Student exited fullscreen exam view.', 'danger');
+      }
     });
 
     loadExam();

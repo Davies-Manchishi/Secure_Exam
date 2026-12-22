@@ -141,6 +141,11 @@
           <textarea id="answerKeys" placeholder="RAM|volatile|primary&#10;operating system|kernel" style="min-height:80px;"></textarea>
           <div class="muted" style="font-size:11px; margin-top:4px;">Use <code>|</code> to separate accepted keywords. Leave blank to mark manually later.</div>
         </div>
+        <div style="margin-bottom:12px;">
+          <label for="durationMinutes">Time limit in minutes (optional, for kiosk client)</label>
+          <input id="durationMinutes" type="number" min="1" max="180" placeholder="e.g. 30" />
+          <div class="muted" style="font-size:11px; margin-top:4px;">Used by the SecureExam kiosk client and browser exam timer. Leave blank for no timer.</div>
+        </div>
         <button id="createExamBtn">Create exam session</button>
         <div id="createMsg" class="success"></div>
 
@@ -227,9 +232,9 @@
       <div style="overflow:auto;">
         <table>
           <thead>
-            <tr><th>Time</th><th>Exam</th><th>Student</th><th>Score</th><th>Percentage</th><th>Completion</th><th>Flags</th><th>Status</th></tr>
+            <tr><th>Time</th><th>Exam</th><th>Student</th><th>Client</th><th>Score</th><th>Percentage</th><th>Completion</th><th>Flags</th><th>Status</th></tr>
           </thead>
-          <tbody id="resultsBody"><tr><td colspan="8" class="empty">No submissions yet.</td></tr></tbody>
+          <tbody id="resultsBody"><tr><td colspan="9" class="empty">No submissions yet.</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -347,7 +352,7 @@
       const scopedStudents = selectedExamId === 'all' ? allStudents : allStudents.filter(s => s.examId === selectedExamId);
       const by = {};
       for (const f of scopedFlags) by[f.type] = (by[f.type] || 0) + 1;
-      const tab = (by.tab_switch||0) + (by.window_blur||0) + (by.page_unload||0) + (by.split_screen||0) + (by.window_resized||0);
+      const tab = (by.tab_switch||0) + (by.window_blur||0) + (by.page_unload||0) + (by.split_screen||0) + (by.window_resized||0) + (by.fullscreen_exit||0) + (by.kiosk_blur||0) + (by.kiosk_minimize||0) + (by.kiosk_fullscreen_exit||0) + (by.kiosk_emergency_exit||0);
       const copy = (by.copy||0) + (by.cut||0) + (by.paste||0);
       const shot = (by.screenshot||0) + (by.print_attempt||0);
       document.getElementById('statTotal').textContent = scopedFlags.length;
@@ -358,7 +363,7 @@
     }
 
     function typeLabel(type) {
-      const map = { tab_switch:'Tab switch / left page', window_blur:'Window lost focus', split_screen:'Split screen suspected', window_resized:'Window resized', copy:'Copy', cut:'Cut', paste:'Paste', screenshot:'Screenshot attempt', print_attempt:'Print attempt', context_menu:'Context menu', returned_to_tab:'Returned to tab', session_started:'Session started', submission:'Submission', page_unload:'Page close/navigate', large_selection:'Large text selection' };
+      const map = { tab_switch:'Tab switch / left page', window_blur:'Window lost focus', split_screen:'Split screen suspected', window_resized:'Window resized', fullscreen_entered:'Fullscreen entered', fullscreen_exit:'Exited fullscreen', kiosk_started:'Kiosk exam started', kiosk_blur:'Kiosk lost focus', kiosk_minimize:'Kiosk minimized', kiosk_fullscreen_exit:'Kiosk left fullscreen', kiosk_emergency_exit:'Kiosk emergency exit', copy:'Copy', cut:'Cut', paste:'Paste', screenshot:'Screenshot attempt', print_attempt:'Print attempt', context_menu:'Context menu', returned_to_tab:'Returned to tab', session_started:'Session started', submission:'Submission', page_unload:'Page close/navigate', large_selection:'Large text selection', opened_external_exam:'Opened external exam' };
       return map[type] || type;
     }
     function sevBadge(sev) {
@@ -413,7 +418,7 @@
       }).join('');
     }
 
-    const VIOLATION_TYPES = new Set(['tab_switch','window_blur','split_screen','window_resized','copy','cut','paste','screenshot','print_attempt','page_unload']);
+    const VIOLATION_TYPES = new Set(['tab_switch','window_blur','split_screen','window_resized','copy','cut','paste','screenshot','print_attempt','page_unload','fullscreen_exit','kiosk_blur','kiosk_minimize','kiosk_fullscreen_exit','kiosk_emergency_exit']);
 
     function renderResults() {
       const examSel = document.getElementById('resultExam');
@@ -430,7 +435,7 @@
 
       document.getElementById('resultCount').textContent = '('+list.length+(list.length !== allSubmissions.length ? ' of '+allSubmissions.length : '')+')';
       const body = document.getElementById('resultsBody');
-      if (list.length === 0) { body.innerHTML = '<tr><td colspan="8" class="empty">No submissions yet.</td></tr>'; return; }
+      if (list.length === 0) { body.innerHTML = '<tr><td colspan="9" class="empty">No submissions yet.</td></tr>'; return; }
       body.innerHTML = list.slice().reverse().map(s => {
         const exam = exams.find(e => e.id === s.examId);
         const pct = s.percentage == null ? '<span class="muted">Not graded</span>' : '<strong>'+esc(s.percentage)+'%</strong>';
@@ -440,6 +445,7 @@
           '<td class="muted" style="white-space:nowrap;">'+esc(fmtTime(s.submittedAt))+'</td>' +
           '<td>'+esc(exam ? exam.name : s.examId)+'</td>' +
           '<td><div class="type">'+esc(s.studentName||s.studentId)+'</div><div class="muted">'+esc(s.studentId)+'</div></td>' +
+          '<td>'+esc(s.client || 'web')+'</td>' +
           '<td>'+esc(s.score)+' / '+esc(s.totalMarks)+'</td>' +
           '<td>'+pct+'</td>' +
           '<td>'+esc(s.completion)+'%</td>' +
@@ -495,12 +501,14 @@
           examUrl: document.getElementById('examUrl').value,
           questionsText: document.getElementById('examQuestions').value,
           answerKeysText: document.getElementById('answerKeys').value,
+          durationMinutes: document.getElementById('durationMinutes').value,
         };
         const res = await api('/api/exams', { method:'POST', body: JSON.stringify(payload) });
         document.getElementById('examName').value = '';
         document.getElementById('examUrl').value = '';
         document.getElementById('examQuestions').value = '';
         document.getElementById('answerKeys').value = '';
+        document.getElementById('durationMinutes').value = '';
         selectedExamId = res.exam.id;
         document.getElementById('filterExam').value = selectedExamId;
         await loadAll();

@@ -1,20 +1,63 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'">
-<title>SecureExam</title>
-<link rel="stylesheet" href="style.css">
-<script defer src="renderer.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; connect-src 'self' https: http:;">
+  <title>SecureExam</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="renderer.js"></script>
 </head>
 <body>
-<header><div><div class="brand">SECURE<span>EXAM</span></div><small>EXAMINATION CLIENT / PROOF OF CONCEPT</small></div><div id="mode" class="badge">NORMAL MODE</div></header>
+<div id="exam-watermark" hidden aria-hidden="true"></div>
+<header>
+  <div><div class="brand">SECURE<span>EXAM</span></div><small>KIOSK CLIENT • CONNECTED TO LECTURER DASHBOARD</small></div>
+  <div class="header-right"><span id="mode" class="badge">NORMAL MODE</span><span id="timer" class="timer">05:00</span></div>
+</header>
 <main>
-<section class="intro"><div><div class="eyebrow">DEMONSTRATION • SE-001</div><h1>Introduction to C++</h1><p>Five questions. Five minutes. Local exam security prototype.</p></div><div class="timer"><small>TIME REMAINING</small><strong id="timer">05:00</strong></div></section>
-<section id="notice" class="notice" aria-live="polite">Start the exam to request fullscreen kiosk mode. You can exit safely at any time.</section>
-<div class="layout"><section class="card"><div class="card-heading"><h2>Examination</h2><span id="progress">0 / 5 answered</span></div><div id="questions"></div><div class="actions"><button id="start">Start secure exam</button><button id="submit" hidden>Submit examination</button><button id="exit" class="secondary" hidden>Emergency exit</button></div><p class="hint">Emergency shortcut: Ctrl + Shift + Q. Closing the app is also permitted in this demo.</p></section>
-<aside><section class="card"><h2>Security monitor</h2><div class="stat"><small>FULLSCREEN</small><strong id="fullscreen">Inactive</strong></div><div class="stat"><small>KIOSK MODE</small><strong id="kiosk">Inactive</strong></div><div class="stat"><small>REVIEW SIGNALS</small><strong id="signals">0</strong></div><p class="hint">Focus loss and window events are review signals, not proof of cheating.</p></section><section class="card log-card"><h2>Live activity log</h2><div id="events" role="log" aria-live="polite">No events yet.</div></section></aside></div>
-<footer>LOCAL DEMO • No network connection, camera, account or database required after installation.</footer>
+  <section class="intro">
+    <div>
+      <div class="eyebrow">SECURE EXAM CLIENT</div>
+      <h1 id="examTitle">Paste your student link to begin</h1>
+      <p id="introText">Use the unique link your lecturer gave you. Your answers and activity go to the same lecturer dashboard as the browser exam.</p>
+    </div>
+    <div class="timer-box"><small>TIME REMAINING</small><strong id="timerBig">05:00</strong></div>
+  </section>
+
+  <div id="notice" class="notice" aria-live="polite">Load your student link, enter your name and ID, then start the secure exam.</div>
+
+  <div class="layout">
+    <section class="card">
+      <div class="card-heading"><h2>Examination</h2><span id="progress">0 / 0 answered</span></div>
+      <div class="setup">
+        <label for="linkInput">Student link from lecturer</label>
+        <div class="inline"><input id="linkInput" type="text" placeholder="https://.../exam.html?examId=...&token=..."><button id="load" type="button">Load exam</button></div>
+        <div id="linkError" class="error"></div>
+        <div class="identity">
+          <div><label for="nameInput">Student name</label><input id="nameInput" type="text" placeholder="e.g. Jane Doe"></div>
+          <div><label for="idInput">Student ID</label><input id="idInput" type="text" placeholder="e.g. S12345"></div>
+        </div>
+      </div>
+      <div id="questions"></div>
+      <div class="actions">
+        <button id="start" type="button">Start secure exam</button>
+        <button id="submit" type="button" hidden>Submit examination</button>
+        <button id="exit" class="secondary" type="button" hidden>Emergency exit</button>
+      </div>
+      <p class="hint">Emergency shortcut: Ctrl + Shift + Q. Focus loss, minimizing or leaving fullscreen is reported to the lecturer for review.</p>
+    </section>
+
+    <aside>
+      <section class="card">
+        <h2>Security monitor</h2>
+        <div class="stat"><small>FULLSCREEN</small><strong id="fullscreen">Inactive</strong></div>
+        <div class="stat"><small>KIOSK MODE</small><strong id="kiosk">Inactive</strong></div>
+        <div class="stat"><small>REVIEW SIGNALS</small><strong id="signals">0</strong></div>
+        <p class="hint">These are review signals, not proof of cheating. A unique watermark is shown while the exam is active.</p>
+      </section>
+    </aside>
+  </div>
+  <footer>SECUREEXAM • Kiosk client + web proctor server • No local activity log shown to students</footer>
 </main>
-</body></html>
+</body>
+</html>
