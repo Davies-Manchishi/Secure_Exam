@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'">
+<title>SecureExam</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="renderer.js"></script>
+</head>
+<body>
+<header><div><div class="brand">SECURE<span>EXAM</span></div><small>EXAMINATION CLIENT / PROOF OF CONCEPT</small></div><div id="mode" class="badge">NORMAL MODE</div></header>
+<main>
+<section class="intro"><div><div class="eyebrow">DEMONSTRATION • SE-001</div><h1>Introduction to C++</h1><p>Five questions. Five minutes. Local exam security prototype.</p></div><div class="timer"><small>TIME REMAINING</small><strong id="timer">05:00</strong></div></section>
+<section id="notice" class="notice" aria-live="polite">Start the exam to request fullscreen kiosk mode. You can exit safely at any time.</section>
+<div class="layout"><section class="card"><div class="card-heading"><h2>Examination</h2><span id="progress">0 / 5 answered</span></div><div id="questions"></div><div class="actions"><button id="start">Start secure exam</button><button id="submit" hidden>Submit examination</button><button id="exit" class="secondary" hidden>Emergency exit</button></div><p class="hint">Emergency shortcut: Ctrl + Shift + Q. Closing the app is also permitted in this demo.</p></section>
+<aside><section class="card"><h2>Security monitor</h2><div class="stat"><small>FULLSCREEN</small><strong id="fullscreen">Inactive</strong></div><div class="stat"><small>KIOSK MODE</small><strong id="kiosk">Inactive</strong></div><div class="stat"><small>REVIEW SIGNALS</small><strong id="signals">0</strong></div><p class="hint">Focus loss and window events are review signals, not proof of cheating.</p></section><section class="card log-card"><h2>Live activity log</h2><div id="events" role="log" aria-live="polite">No events yet.</div></section></aside></div>
+<footer>LOCAL DEMO • No network connection, camera, account or database required after installation.</footer>
+</main>
+</body></html>

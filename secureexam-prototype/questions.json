@@ -1,0 +1,7 @@
+[
+  {"text":"Which C++ data type stores whole numbers?","options":["double","int","bool","char"],"correct":1},
+  {"text":"Which operator compares two values for equality in C++?","options":["=","!=","==","<="],"correct":2},
+  {"text":"Which loop executes its body at least once?","options":["for","while","do-while","None of these"],"correct":2},
+  {"text":"Which keyword sends a value back from a function?","options":["break","return","continue","void"],"correct":1},
+  {"text":"What does a pointer store?","options":["A memory address","A function name only","A fixed string","A loop condition"],"correct":0}
+]
