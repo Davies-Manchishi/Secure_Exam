@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lecturer Dashboard - Exam Proctoring</title>
+  <style>
+    :root { --bg:#f3f4f6; --card:#fff; --ink:#111827; --muted:#6b7280; --border:#e5e7eb; --danger:#dc2626; --warn:#d97706; --ok:#16a34a; --blue:#2563eb; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+    header { background:#0f172a; color:#fff; padding:18px 24px; display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
+    header h1 { margin:0; font-size:20px; font-weight:600; }
+    header .sub { color:#94a3b8; font-size:13px; margin-top:4px; }
+    .conn { font-size:13px; padding:6px 10px; border-radius:999px; background:#1e293b; display:inline-flex; align-items:center; gap:8px; }
+    .conn .dot { width:9px; height:9px; border-radius:50%; background:#ef4444; }
+    .conn .dot.ok { background:#22c55e; }
+    .wrap { max-width:1450px; margin:24px auto; padding:0 16px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:18px; }
+    .card h2 { margin:0 0 14px; font-size:17px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .muted { color:var(--muted); }
+    .login { max-width:420px; margin:60px auto; }
+    label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+    input[type="text"], input[type="password"], select, textarea { width:100%; padding:10px 12px; border:1px solid #d1d5db; border-radius:8px; font:inherit; font-size:14px; background:#fff; }
+    textarea { min-height:70px; resize:vertical; }
+    button { background:var(--blue); color:#fff; border:none; padding:10px 16px; border-radius:8px; font:inherit; cursor:pointer; }
+    button:hover { filter:brightness(.96); }
+    button.secondary { background:#e5e7eb; color:#111827; }
+    button.small { padding:7px 10px; font-size:12px; }
+    .row { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:12px; }
+    @media (max-width: 800px) { .row { grid-template-columns: 1fr; } }
+    .stats { display:grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap:14px; margin-bottom:20px; }
+    @media (max-width: 1100px) { .stats { grid-template-columns: repeat(2,1fr); } }
+    @media (max-width: 600px) { .stats { grid-template-columns: 1fr; } }
+    .stat { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px; }
+    .stat .label { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+    .stat .value { font-size:28px; font-weight:700; margin-top:6px; }
+    .stat.danger .value { color:var(--danger); }
+    .stat.warn .value { color:var(--warn); }
+    .stat.ok .value { color:var(--ok); }
+    .grid { display:grid; grid-template-columns: 360px 1.6fr 1fr; gap:20px; align-items:start; }
+    @media (max-width: 1200px) { .grid { grid-template-columns: 1fr; } }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { padding:10px 8px; text-align:left; border-bottom:1px solid var(--border); vertical-align:top; }
+    th { font-size:12px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.03em; }
+    .badge { display:inline-block; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; white-space:nowrap; }
+    .b-danger { background:#fee2e2; color:#991b1b; }
+    .b-warn { background:#fef3c7; color:#92400e; }
+    .b-info { background:#dbeafe; color:#1e40af; }
+    .type { font-weight:600; }
+    .empty { padding:24px 10px; text-align:center; color:var(--muted); font-size:14px; }
+    .student-list, .exam-list { list-style:none; padding:0; margin:0; }
+    .student-list li, .exam-list li { padding:12px 0; border-bottom:1px solid var(--border); }
+    .student-list li:last-child, .exam-list li:last-child { border-bottom:none; }
+    .s-name { font-weight:600; }
+    .s-meta { font-size:12px; color:var(--muted); margin-top:3px; line-height:1.5; }
+    .s-status { font-size:12px; padding:4px 8px; border-radius:999px; background:#dcfce7; color:#166534; white-space:nowrap; }
+    .s-status.away { background:#fee2e2; color:#991b1b; }
+    .pill-count { font-size:12px; color:var(--muted); font-weight:normal; }
+    .toolbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+    .toolbar input, .toolbar select { width:auto; }
+    .toolbar input[type="text"] { min-width:180px; }
+    .exam-item { cursor:pointer; padding:10px; border:1px solid var(--border); border-radius:8px; margin-bottom:10px; }
+    .exam-item:hover { background:#f8fafc; }
+    .exam-item.active { border-color:#93c5fd; background:#eff6ff; }
+    .exam-item .name { font-weight:600; font-size:14px; }
+    .exam-item .meta { font-size:12px; color:var(--muted); margin-top:4px; }
+    .linkbox { margin-top:10px; padding:10px; background:#f8fafc; border:1px solid var(--border); border-radius:8px; font-size:12px; word-break:break-all; }
+    .linkbox a { color:#2563eb; }
+    .note { font-size:12px; color:var(--muted); margin-top:14px; line-height:1.5; padding:10px 12px; background:#f8fafc; border-radius:8px; border:1px solid var(--border); }
+
+    .error { color:#dc2626; font-size:13px; margin-top:8px; }
+    .success { color:#16a34a; font-size:13px; margin-top:8px; }
+    .top-actions { display:flex; gap:10px; align-items:center; }
+    code { background:#f3f4f6; padding:1px 5px; border-radius:4px; }
+    pre { white-space:pre-wrap; word-break:break-word; background:#0f172a; color:#e5e7eb; padding:12px; border-radius:8px; font-size:12px; overflow:auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Lecturer Dashboard</h1>
+      <div class="sub">Create exam sessions and monitor live proctoring flags (only you can see this)</div>
+    </div>
+    <div class="top-actions">
+      <span class="conn"><span id="connDot" class="dot"></span><span id="connText">Not connected</span></span>
+      <button id="logoutBtn" class="secondary small" style="display:none;">Log out</button>
+    </div>
+  </header>
+
+  <div id="loginView" class="wrap">
+    <div class="card login">
+      <h2>Lecturer login</h2>
+      <p class="muted" style="margin-top:-6px;">Sign in to create exams and view flagged activity.</p>
+      <label for="password">Password</label>
+      <input id="password" type="password" placeholder="Default: lecturer123" />
+      <div style="margin-top:14px; display:flex; gap:10px; align-items:center;">
+        <button id="loginBtn">Log in</button>
+      </div>
+      <div id="loginError" class="error"></div>
+      <p class="muted" style="margin-top:16px; font-size:12px;">Prototype auth. Set <code>LECTURER_PASSWORD</code> on the server before real use.</p>
+    </div>
+  </div>
+
+  <div id="appView" class="wrap" style="display:none;">
+    <div class="stats">
+      <div class="stat"><div class="label">Total Flags</div><div class="value" id="statTotal">0</div></div>
+      <div class="stat danger"><div class="label">Tab / Page Leaves</div><div class="value" id="statTab">0</div></div>
+      <div class="stat warn"><div class="label">Copy / Paste Events</div><div class="value" id="statCopy">0</div></div>
+      <div class="stat danger"><div class="label">Screenshot Attempts</div><div class="value" id="statShot">0</div></div>
+      <div class="stat ok"><div class="label">Active Students</div><div class="value" id="statStudents">0</div></div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Create exam session</h2>
+        <p class="muted" style="margin-top:-6px; font-size:13px;">Create a tracked exam. For Moodle/Google Forms, paste the exam URL: the student link opens it in a monitored wrapper. For platforms you control, use the embed snippet.</p>
+        <div style="margin-bottom:12px;">
+          <label for="examName">Exam name</label>
+          <input id="examName" type="text" placeholder="e.g. CSC101 Midterm" />
+        </div>
+        <div style="margin-bottom:12px;">
+          <label for="platform">Platform</label>
+          <select id="platform">
+            <option value="hosted">Hosted on this prototype page</option>
+            <option value="moodle">Moodle (embed snippet or wrapper link)</option>
+            <option value="google_forms">Google Forms / Google Docs (wrapper link)</option>
+            <option value="other">Other external site (wrapper link)</option>
+          </select>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label for="examUrl">External exam URL (optional)</label>
+          <input id="examUrl" type="text" placeholder="https://moodle.example.com/mod/quiz/view.php?id=..." />
+        </div>
+        <div style="margin-bottom:12px;">
+          <label for="examQuestions">Questions for hosted exam (one per line)</label>
+          <textarea id="examQuestions" placeholder="1. Explain RAM vs ROM. (5 marks)&#10;2. What is an operating system? (5 marks)" style="min-height:110px;"></textarea>
+          <div class="muted" style="font-size:11px; margin-top:4px;">Used only when External exam URL is empty. Students write here with full copy/paste detection.</div>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label for="answerKeys">Answer keys (one per question, optional)</label>
+          <textarea id="answerKeys" placeholder="RAM|volatile|primary&#10;operating system|kernel" style="min-height:80px;"></textarea>
+          <div class="muted" style="font-size:11px; margin-top:4px;">Use <code>|</code> to separate accepted keywords. Leave blank to mark manually later.</div>
+        </div>
+        <button id="createExamBtn">Create exam session</button>
+        <div id="createMsg" class="success"></div>
+
+        <h2 style="margin-top:22px;">Your exam sessions <span class="pill-count" id="examCount">(0)</span></h2>
+        <div id="examList"></div>
+        <div class="note">
+          <strong>How cross-site tracking works:</strong>
+          <ul style="margin:8px 0 0; padding-left:18px;">
+            <li><strong>Hosted here:</strong> full browser-side detection on the exam page.</li>
+            <li><strong>Moodle (you control):</strong> add the embed snippet to the exam page to report tab switches/copy/paste/screenshot shortcuts into this dashboard.</li>
+            <li><strong>Google Forms/other sites you don't control:</strong> use the wrapper link. It tracks when students leave/return to the wrapper tab; it cannot see inside the Google page itself (browser security).</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span>Flagged events <span class="pill-count" id="flagCount">(0)</span></span></h2>
+        <div id="selectedExamInfo" class="muted" style="font-size:13px; margin:-6px 0 12px;">Select an exam to see its student link and embed snippet.</div>
+        <div class="toolbar">
+          <input type="text" id="filterText" placeholder="Filter student/detail..." />
+          <select id="filterExam"><option value="all">All exams</option></select>
+          <select id="filterType">
+            <option value="all">All event types</option>
+            <option value="tab_switch">Tab switch / left page</option>
+            <option value="window_blur">Window lost focus</option>
+            <option value="split_screen">Split screen / resized window</option>
+            <option value="window_resized">Window resized</option>
+            <option value="copy">Copy</option>
+            <option value="cut">Cut</option>
+            <option value="paste">Paste</option>
+            <option value="screenshot">Screenshot attempt</option>
+            <option value="print_attempt">Print attempt</option>
+            <option value="returned_to_tab">Returned to tab</option>
+            <option value="session_started">Session started</option>
+            <option value="submission">Submission</option>
+            <option value="page_unload">Page close/navigate</option>
+          </select>
+          <select id="filterSeverity">
+            <option value="all">All severities</option>
+            <option value="danger">High</option>
+            <option value="warning">Warning</option>
+            <option value="info">Info</option>
+          </select>
+        </div>
+        <div style="overflow:auto;">
+          <table>
+            <thead>
+              <tr><th>Time</th><th>Exam</th><th>Student</th><th>Event</th><th>Severity</th><th>Detail</th></tr>
+            </thead>
+            <tbody id="flagsBody"><tr><td colspan="6" class="empty">No flags yet.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Students <span class="pill-count" id="studentCount">(0)</span></h2>
+        <ul id="studentList" class="student-list"><li class="muted">No students yet.</li></ul>
+        <div id="issueBox" style="display:none; margin-top:16px; border-top:1px solid var(--border); padding-top:14px;">
+          <h2 style="font-size:15px;">Issue a student link</h2>
+          <p class="muted" style="font-size:12px; margin-top:-6px;">Click to generate a unique link. Give each student only their own link. The student enters their own name and ID when they open it.</p>
+          <button id="issueLinkBtn" class="small">Generate student link</button>
+          <div id="issueMsg" class="muted" style="font-size:12px; margin-top:8px;"></div>
+          <div id="issuedList" style="margin-top:10px;"></div>
+        </div>
+        <div id="embedBox" style="display:none; margin-top:16px; border-top:1px solid var(--border); padding-top:14px;">
+          <h2 style="font-size:15px;">Embed snippet (Moodle / self-hosted)</h2>
+          <p class="muted" style="font-size:12px; margin-top:-6px;">Use a token-specific snippet from a generated link above. The generic snippet below is a fallback.</p>
+          <pre id="embedCode"></pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:20px;">
+      <h2>Submissions &amp; results <span class="pill-count" id="resultCount">(0)</span></h2>
+      <p class="muted" style="margin-top:-6px; font-size:13px;">Stored answers and auto-marking. “Clean” means no violation flags (tab switch, focus loss, split screen, copy/paste, screenshot, print, page leave).</p>
+      <div class="toolbar">
+        <select id="resultFilter">
+          <option value="all">All submissions</option>
+          <option value="clean">No flags only</option>
+          <option value="flagged">Flagged only</option>
+        </select>
+        <select id="resultExam"><option value="all">All exams</option></select>
+      </div>
+      <div style="overflow:auto;">
+        <table>
+          <thead>
+            <tr><th>Time</th><th>Exam</th><th>Student</th><th>Score</th><th>Percentage</th><th>Completion</th><th>Flags</th><th>Status</th></tr>
+          </thead>
+          <tbody id="resultsBody"><tr><td colspan="8" class="empty">No submissions yet.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let exams = [];
+    let allFlags = [];
+    let allStudents = [];
+    let allSubmissions = [];
+    let selectedExamId = 'all';
+    let ws = null;
+    let publicBase = location.origin;
+    let issuedLinks = {};
+
+    const loginView = document.getElementById('loginView');
+    const appView = document.getElementById('appView');
+    const loginError = document.getElementById('loginError');
+
+    function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+    function fmtTime(iso) { try { const d=new Date(iso); return d.toLocaleTimeString() + ' ' + d.toLocaleDateString(); } catch { return iso; } }
+
+    async function api(url, opts={}) {
+      const r = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opts });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || ('Request failed: ' + r.status));
+      return data;
+    }
+
+    function setConn(ok, text) {
+      document.getElementById('connDot').classList.toggle('ok', !!ok);
+      document.getElementById('connText').textContent = text;
+    }
+
+    function showApp() {
+      loginView.style.display = 'none';
+      appView.style.display = 'block';
+      document.getElementById('logoutBtn').style.display = 'inline-block';
+    }
+    function showLogin() {
+      loginView.style.display = 'block';
+      appView.style.display = 'none';
+      document.getElementById('logoutBtn').style.display = 'none';
+      setConn(false, 'Not connected');
+      if (ws) try { ws.close(); } catch {}
+    }
+
+    document.getElementById('loginBtn').addEventListener('click', async () => {
+      loginError.textContent = '';
+      try {
+        await api('/api/login', { method:'POST', body: JSON.stringify({ password: document.getElementById('password').value }) });
+        await loadAll();
+        showApp();
+        connectWs();
+      } catch (e) { loginError.textContent = e.message; }
+    });
+    document.getElementById('password').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('loginBtn').click(); });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await api('/api/logout', { method:'POST', body: '{}' }).catch(()=>{});
+      showLogin();
+    });
+
+    async function loadAll() {
+      const [examsRes, flagsRes] = await Promise.all([
+        api('/api/exams'),
+        // get flags for all exams by fetching each; simpler: use init via WS, but also provide fallback
+        Promise.resolve({ flags: allFlags })
+      ]);
+      exams = examsRes.exams || [];
+      // also load per-exam details to get students/flags
+      const details = await Promise.all(exams.map(e => api('/api/exams/' + encodeURIComponent(e.id)).catch(() => null)));
+      allFlags = [];
+      allStudents = [];
+      allSubmissions = [];
+      for (const d of details) {
+        if (!d) continue;
+        allFlags.push(...(d.flags || []));
+        allStudents.push(...(d.students || []));
+        allSubmissions.push(...(d.submissions || []));
+      }
+      renderAll();
+    }
+
+    function currentExam() { return exams.find(e => e.id === selectedExamId) || null; }
+
+    function renderExamList() {
+      document.getElementById('examCount').textContent = '(' + exams.length + ')';
+      const el = document.getElementById('examList');
+      const filterExam = document.getElementById('filterExam');
+      const prev = filterExam.value;
+      filterExam.innerHTML = '<option value="all">All exams</option>' + exams.map(e => '<option value="'+esc(e.id)+'">'+esc(e.name)+'</option>').join('');
+      filterExam.value = (prev && (prev === 'all' || exams.some(e=>e.id===prev))) ? prev : selectedExamId;
+
+      if (exams.length === 0) { el.innerHTML = '<div class="muted" style="font-size:13px;">No exams created yet.</div>'; return; }
+      el.innerHTML = exams.map(e => {
+        const active = e.id === selectedExamId;
+        return '<div class="exam-item '+(active?'active':'')+'" data-id="'+esc(e.id)+'">' +
+          '<div class="name">'+esc(e.name)+'</div>' +
+          '<div class="meta">'+esc(e.platform || 'other') + (e.examUrl ? ' · external URL set' : ' · hosted here' + ((e.questions||[]).length ? ' · '+e.questions.length+' question(s)' : '')) + ' · '+(e.stats?.totalFlags||0)+' flag(s)</div>' +
+          (active ? '<div class="linkbox"><strong>Per-student links:</strong> use “Issue a student link” below for each student.</div>' : '') +
+        '</div>';
+      }).join('');
+      el.querySelectorAll('.exam-item').forEach(item => {
+        item.addEventListener('click', () => {
+          selectedExamId = item.getAttribute('data-id');
+          document.getElementById('filterExam').value = selectedExamId;
+          renderAll();
+        });
+      });
+    }
+
+    function renderStats() {
+      const scopedFlags = selectedExamId === 'all' ? allFlags : allFlags.filter(f => f.examId === selectedExamId);
+      const scopedStudents = selectedExamId === 'all' ? allStudents : allStudents.filter(s => s.examId === selectedExamId);
+      const by = {};
+      for (const f of scopedFlags) by[f.type] = (by[f.type] || 0) + 1;
+      const tab = (by.tab_switch||0) + (by.window_blur||0) + (by.page_unload||0) + (by.split_screen||0) + (by.window_resized||0);
+      const copy = (by.copy||0) + (by.cut||0) + (by.paste||0);
+      const shot = (by.screenshot||0) + (by.print_attempt||0);
+      document.getElementById('statTotal').textContent = scopedFlags.length;
+      document.getElementById('statTab').textContent = tab;
+      document.getElementById('statCopy').textContent = copy;
+      document.getElementById('statShot').textContent = shot;
+      document.getElementById('statStudents').textContent = scopedStudents.filter(s => s.status === 'active').length;
+    }
+
+    function typeLabel(type) {
+      const map = { tab_switch:'Tab switch / left page', window_blur:'Window lost focus', split_screen:'Split screen suspected', window_resized:'Window resized', copy:'Copy', cut:'Cut', paste:'Paste', screenshot:'Screenshot attempt', print_attempt:'Print attempt', context_menu:'Context menu', returned_to_tab:'Returned to tab', session_started:'Session started', submission:'Submission', page_unload:'Page close/navigate', large_selection:'Large text selection' };
+      return map[type] || type;
+    }
+    function sevBadge(sev) {
+      const s = sev || 'warning';
+      const cls = s === 'danger' ? 'b-danger' : (s === 'info' ? 'b-info' : 'b-warn');
+      const label = s === 'danger' ? 'HIGH' : (s === 'info' ? 'INFO' : 'WARNING');
+      return '<span class="badge '+cls+'">'+label+'</span>';
+    }
+
+    function renderFlags() {
+      const q = document.getElementById('filterText').value.trim().toLowerCase();
+      const examFilter = document.getElementById('filterExam').value;
+      const type = document.getElementById('filterType').value;
+      const sev = document.getElementById('filterSeverity').value;
+      const filtered = allFlags.filter(f => {
+        if (examFilter !== 'all' && f.examId !== examFilter) return false;
+        if (type !== 'all' && f.type !== type) return false;
+        if (sev !== 'all' && f.severity !== sev) return false;
+        if (q) {
+          const hay = ((f.studentName||'')+' '+(f.studentId||'')+' '+(f.detail||'')+' '+(f.examName||'')).toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      document.getElementById('flagCount').textContent = '('+filtered.length+(filtered.length !== allFlags.length ? ' of '+allFlags.length : '')+')';
+      const body = document.getElementById('flagsBody');
+      if (filtered.length === 0) { body.innerHTML = '<tr><td colspan="6" class="empty">No matching flags.</td></tr>'; return; }
+      body.innerHTML = filtered.slice().reverse().map(f => '<tr>' +
+        '<td class="muted" style="white-space:nowrap;">'+esc(fmtTime(f.time))+'</td>' +
+        '<td>' + esc(f.examName || f.examId || '') + '<div class="muted" style="font-size:11px;">'+esc(f.source||'')+'</div></td>' +
+        '<td><div class="type">'+esc(f.studentName||'')+'</div><div class="muted">'+esc(f.studentId||'')+'</div></td>' +
+        '<td class="type">'+esc(typeLabel(f.type))+'</td>' +
+        '<td>'+sevBadge(f.severity)+'</td>' +
+        '<td>'+esc(f.detail||'')+'</td>' +
+      '</tr>').join('');
+    }
+
+    function renderStudents() {
+      const examFilter = document.getElementById('filterExam').value;
+      const list = allStudents.filter(s => examFilter === 'all' ? true : s.examId === examFilter);
+      document.getElementById('studentCount').textContent = '('+list.length+')';
+      const el = document.getElementById('studentList');
+      if (list.length === 0) { el.innerHTML = '<li class="muted">No students yet.</li>'; return; }
+      el.innerHTML = list.map(s => {
+        const sFlags = allFlags.filter(f => f.examId === s.examId && f.studentId === s.studentId);
+        const lastFlag = sFlags[sFlags.length - 1];
+        const isAway = lastFlag && ['tab_switch','window_blur','page_unload'].includes(lastFlag.type);
+        return '<li style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;">' +
+          '<div><div class="s-name">'+esc(s.name||s.studentId)+'</div><div class="s-meta">'+esc(s.studentId)+' · '+sFlags.length+' flag(s) · last seen '+esc(fmtTime(s.lastSeen))+'</div></div>' +
+          '<span class="s-status '+(isAway?'away':'')+'">'+(isAway?'Away':'Active')+'</span>' +
+        '</li>';
+      }).join('');
+    }
+
+    const VIOLATION_TYPES = new Set(['tab_switch','window_blur','split_screen','window_resized','copy','cut','paste','screenshot','print_attempt','page_unload']);
+
+    function renderResults() {
+      const examSel = document.getElementById('resultExam');
+      const prevExam = examSel.value;
+      examSel.innerHTML = '<option value="all">All exams</option>' + exams.map(e => '<option value="'+esc(e.id)+'">'+esc(e.name)+'</option>').join('');
+      examSel.value = (prevExam === 'all' || exams.some(e => e.id === prevExam)) ? prevExam : 'all';
+
+      const examFilter = examSel.value;
+      const statusFilter = document.getElementById('resultFilter').value;
+      const flagCountFor = (s) => allFlags.filter(f => f.examId === s.examId && f.studentId === s.studentId && VIOLATION_TYPES.has(f.type)).length;
+      let list = allSubmissions.filter(s => examFilter === 'all' ? true : s.examId === examFilter);
+      if (statusFilter === 'clean') list = list.filter(s => flagCountFor(s) === 0);
+      if (statusFilter === 'flagged') list = list.filter(s => flagCountFor(s) > 0);
+
+      document.getElementById('resultCount').textContent = '('+list.length+(list.length !== allSubmissions.length ? ' of '+allSubmissions.length : '')+')';
+      const body = document.getElementById('resultsBody');
+      if (list.length === 0) { body.innerHTML = '<tr><td colspan="8" class="empty">No submissions yet.</td></tr>'; return; }
+      body.innerHTML = list.slice().reverse().map(s => {
+        const exam = exams.find(e => e.id === s.examId);
+        const pct = s.percentage == null ? '<span class="muted">Not graded</span>' : '<strong>'+esc(s.percentage)+'%</strong>';
+        const flagCount = flagCountFor(s);
+        const clean = flagCount === 0;
+        return '<tr>' +
+          '<td class="muted" style="white-space:nowrap;">'+esc(fmtTime(s.submittedAt))+'</td>' +
+          '<td>'+esc(exam ? exam.name : s.examId)+'</td>' +
+          '<td><div class="type">'+esc(s.studentName||s.studentId)+'</div><div class="muted">'+esc(s.studentId)+'</div></td>' +
+          '<td>'+esc(s.score)+' / '+esc(s.totalMarks)+'</td>' +
+          '<td>'+pct+'</td>' +
+          '<td>'+esc(s.completion)+'%</td>' +
+          '<td>'+esc(s.flagCount ?? 0)+'</td>' +
+          '<td><span class="s-status '+(clean?'':'away')+'">'+(clean?'Clean':'Flagged')+'</span></td>' +
+        '</tr>';
+      }).join('');
+    }
+
+    function renderSelectedExamInfo() {
+      const exam = currentExam();
+      const box = document.getElementById('embedBox');
+      const issueBox = document.getElementById('issueBox');
+      const info = document.getElementById('selectedExamInfo');
+      if (!exam) {
+        info.textContent = 'Select an exam to issue student links.';
+        box.style.display = 'none';
+        issueBox.style.display = 'none';
+        return;
+      }
+      info.innerHTML = '<strong>Selected:</strong> ' + esc(exam.name) + ' &nbsp;|&nbsp; <strong>Requires per-student link:</strong> yes';
+      box.style.display = 'block';
+      issueBox.style.display = 'block';
+      const snippet = '<script src="' + publicBase + '/embed.js" data-exam-id="' + exam.id + '" data-token="STUDENT_TOKEN" data-student-id="STUDENT_ID" data-student-name="STUDENT_NAME"><\/script>';
+      document.getElementById('embedCode').textContent = snippet;
+      renderIssuedList();
+    }
+
+    function renderIssuedList() {
+      const exam = currentExam();
+      const el = document.getElementById('issuedList');
+      if (!exam) { el.innerHTML = ''; return; }
+      const list = issuedLinks[exam.id] || [];
+      if (list.length === 0) { el.innerHTML = '<div class="muted" style="font-size:12px;">No links issued for this exam yet.</div>'; return; }
+      el.innerHTML = list.slice().reverse().map((x, i) =>
+        '<div style="padding:8px 0; border-bottom:1px solid var(--border);">' +
+          '<div style="font-weight:600; font-size:13px;">Student link #' + (list.length - i) + (x.anonymous ? ' <span class="muted">(student enters their details)</span>' : ' <span class="muted">(' + esc(x.studentName || x.studentId) + ')</span>') + '</div>' +
+          '<div class="small" style="word-break:break-all; margin-top:3px;"><a href="'+esc(x.link)+'" target="_blank">'+esc(x.link)+'</a></div>' +
+          '<pre style="margin-top:6px; font-size:11px;">'+esc(x.embed)+'</pre>' +
+        '</div>'
+      ).join('');
+    }
+
+    function renderAll() { renderExamList(); renderStats(); renderFlags(); renderStudents(); renderResults(); renderSelectedExamInfo(); }
+
+    document.getElementById('createExamBtn').addEventListener('click', async () => {
+      const msg = document.getElementById('createMsg');
+      msg.textContent = '';
+      try {
+        const payload = {
+          name: document.getElementById('examName').value,
+          platform: document.getElementById('platform').value,
+          examUrl: document.getElementById('examUrl').value,
+          questionsText: document.getElementById('examQuestions').value,
+          answerKeysText: document.getElementById('answerKeys').value,
+        };
+        const res = await api('/api/exams', { method:'POST', body: JSON.stringify(payload) });
+        document.getElementById('examName').value = '';
+        document.getElementById('examUrl').value = '';
+        document.getElementById('examQuestions').value = '';
+        document.getElementById('answerKeys').value = '';
+        selectedExamId = res.exam.id;
+        document.getElementById('filterExam').value = selectedExamId;
+        await loadAll();
+        msg.textContent = 'Exam created. Issue a unique link for each student below.';
+      } catch (e) { msg.textContent = e.message; msg.style.color = '#dc2626'; }
+    });
+
+    document.getElementById('issueLinkBtn').addEventListener('click', async () => {
+      const msg = document.getElementById('issueMsg');
+      msg.textContent = '';
+      msg.style.color = '';
+      const exam = currentExam();
+      if (!exam) { msg.textContent = 'Select an exam first.'; return; }
+      try {
+        const res = await api('/api/exams/' + encodeURIComponent(exam.id) + '/students', {
+          method: 'POST',
+          body: '{}'
+        });
+        if (!issuedLinks[exam.id]) issuedLinks[exam.id] = [];
+        issuedLinks[exam.id].push(res);
+        msg.textContent = 'Link generated. Send it to one student only — they will enter their own name and ID.';
+        msg.style.color = '#16a34a';
+        renderIssuedList();
+      } catch (e) { msg.textContent = e.message; msg.style.color = '#dc2626'; }
+    });
+
+    ['filterText','filterExam','filterType','filterSeverity'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => { if (id==='filterExam') selectedExamId = document.getElementById('filterExam').value; renderAll(); });
+      document.getElementById(id).addEventListener('change', () => { if (id==='filterExam') selectedExamId = document.getElementById('filterExam').value; renderAll(); });
+    });
+
+    ['resultFilter','resultExam'].forEach(id => {
+      document.getElementById(id).addEventListener('change', renderResults);
+    });
+
+    function upsertExam(exam) {
+      const i = exams.findIndex(e => e.id === exam.id);
+      if (i >= 0) exams[i] = exam; else exams.unshift(exam);
+    }
+    function upsertStudent(s) {
+      const i = allStudents.findIndex(x => x.examId===s.examId && x.studentId===s.studentId);
+      if (i >= 0) allStudents[i] = s; else allStudents.push(s);
+    }
+
+    function upsertSubmission(s) {
+      const i = allSubmissions.findIndex(x => x.examId===s.examId && x.studentId===s.studentId);
+      if (i >= 0) allSubmissions[i] = s; else allSubmissions.push(s);
+    }
+
+    function connectWs() {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      ws = new WebSocket(proto + '://' + location.host + '/ws');
+      ws.onopen = () => setConn(true, 'Live connection');
+      ws.onclose = () => { setConn(false, 'Disconnected — retrying...'); setTimeout(() => { if (appView.style.display !== 'none') connectWs(); }, 1500); };
+      ws.onerror = () => { try { ws.close(); } catch {} };
+      ws.onmessage = (ev) => {
+        let msg; try { msg = JSON.parse(ev.data); } catch { return; }
+        if (msg.type === 'init') {
+          exams = msg.exams || [];
+          allFlags = msg.flags || [];
+          allStudents = msg.students || [];
+          allSubmissions = msg.submissions || [];
+          renderAll();
+        } else if (msg.type === 'flag') {
+          allFlags.push(msg.flag);
+          if (msg.exam) upsertExam(msg.exam);
+          const f = msg.flag;
+          upsertStudent({ examId:f.examId, studentId:f.studentId, name:f.studentName, status:'active', lastSeen:f.time });
+          renderAll();
+        } else if (msg.type === 'exam') {
+          upsertExam(msg.exam); renderAll();
+        } else if (msg.type === 'student') {
+          upsertStudent(msg.student); if (msg.exam) upsertExam(msg.exam); renderAll();
+        } else if (msg.type === 'submission_result') {
+          upsertSubmission(msg.submission);
+          if (msg.exam) upsertExam(msg.exam);
+          renderAll();
+        }
+      };
+    }
+
+    // boot
+    (async function(){
+      try {
+        const cfg = await api('/api/config').catch(() => ({}));
+        if (cfg.publicBase) publicBase = cfg.publicBase;
+        const me = await api('/api/me');
+        if (me.authenticated) { await loadAll(); showApp(); connectWs(); }
+        else showLogin();
+      } catch { showLogin(); }
+    })();
+  </script>
+</body>
+</html>

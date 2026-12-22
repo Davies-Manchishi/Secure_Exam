@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exam Proctor Prototype</title>
+  <style>
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:#f6f7fb; color:#1f2937; }
+    .wrap { max-width:860px; margin:48px auto; padding:0 16px; }
+    .card { background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:28px; box-shadow:0 1px 2px rgba(0,0,0,.04); }
+    h1 { margin:0 0 8px; font-size:28px; }
+    p { line-height:1.6; color:#4b5563; }
+    .actions { display:flex; gap:12px; flex-wrap:wrap; margin-top:22px; }
+    a.btn { display:inline-block; padding:12px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+    .primary { background:#2563eb; color:#fff; }
+    .secondary { background:#e5e7eb; color:#111827; }
+    .note { margin-top:22px; padding:14px 16px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; color:#92400e; font-size:14px; line-height:1.6; }
+    code { background:#f3f4f6; padding:2px 6px; border-radius:4px; }
+    ul { color:#4b5563; line-height:1.7; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Exam Proctor Prototype</h1>
+      <p>A working prototype that flags suspicious exam activity (tab switching/leaving page, copy/cut/paste, screenshot shortcuts) and reports it live to a lecturer-only dashboard.</p>
+      <ul>
+        <li><strong>Lecturer</strong>: create an exam session (including one linked to Moodle/Google Forms), get a student link, and monitor live flags.</li>
+        <li><strong>Student</strong>: opens the exam link and is monitored while taking the exam.</li>
+      </ul>
+      <div class="actions">
+        <a class="btn primary" href="/lecturer.html">Lecturer login / dashboard</a>
+        <a class="btn secondary" href="/exam.html">Student exam page (demo)</a>
+      </div>
+      <div class="note">
+        <strong>Cross-site note:</strong> Browsers cannot monitor activity inside another site (like Moodle or Google Forms) unless that site includes your monitoring script. This prototype supports: (1) a monitored exam page hosted here, (2) a "wrapper" link that opens an external exam URL and tracks when the student leaves the wrapper, and (3) an embeddable <code>/embed.js</code> snippet for platforms you control (e.g. Moodle) to report events into the same lecturer dashboard.
+      </div>
+    </div>
+  </div>
+</body>
+</html>

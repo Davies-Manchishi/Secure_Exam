@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exam Session - Proctored</title>
+  <style>
+    :root { --bg:#f6f7fb; --card:#fff; --ink:#1f2937; --muted:#6b7280; --accent:#2563eb; --warn:#d97706; --danger:#dc2626; --ok:#16a34a; --border:#e5e7eb; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+    header { background:#111827; color:#fff; padding:16px 24px; display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
+    header h1 { margin:0; font-size:20px; font-weight:600; }
+    .status-pill { display:inline-flex; align-items:center; gap:8px; padding:6px 12px; border-radius:999px; background:#1f2937; font-size:13px; }
+    .dot { width:10px; height:10px; border-radius:50%; background:var(--ok); }
+    .dot.away { background:var(--danger); }
+    .wrap { max-width:900px; margin:24px auto; padding:0 16px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:20px; box-shadow:0 1px 2px rgba(0,0,0,.04); }
+    .card h2 { margin:0 0 12px; font-size:18px; }
+    .muted { color:var(--muted); font-size:13px; }
+    label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+    input[type="text"], textarea { width:100%; padding:10px 12px; border:1px solid #d1d5db; border-radius:8px; font:inherit; font-size:14px; }
+    textarea { min-height:120px; resize:vertical; }
+    .row { display:flex; gap:12px; margin-bottom:14px; flex-wrap:wrap; }
+    .row > div { flex:1; min-width:180px; }
+    button { background:var(--accent); color:#fff; border:none; padding:10px 16px; border-radius:8px; font:inherit; cursor:pointer; }
+    button:hover { filter:brightness(0.95); }
+    button.secondary { background:#e5e7eb; color:#111827; }
+    .question { padding:14px 0; border-bottom:1px solid var(--border); }
+    .question:last-child { border-bottom:none; }
+    .q-title { font-weight:600; margin-bottom:8px; }
+    .notice { background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:12px 14px; border-radius:8px; font-size:13px; margin-bottom:16px; line-height:1.5; }
+    .log { list-style:none; padding:0; margin:0; max-height:420px; overflow:auto; }
+    .log li { padding:10px 0; border-bottom:1px solid var(--border); font-size:13px; }
+    .log li:last-child { border-bottom:none; }
+    .tag { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:600; margin-right:6px; }
+    .tag.warn { background:#fef3c7; color:#92400e; }
+    .tag.danger { background:#fee2e2; color:#991b1b; }
+    .tag.info { background:#dbeafe; color:#1e40af; }
+    .time { color:var(--muted); font-size:12px; }
+    .banner { display:none; margin-bottom:16px; padding:12px 14px; border-radius:8px; background:#fee2e2; color:#991b1b; border:1px solid #fecaca; font-size:14px; }
+    .banner.show { display:block; }
+    .topbar-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    a.link { color:#93c5fd; font-size:13px; }
+    .external-box { padding:14px; border:1px solid #bfdbfe; background:#eff6ff; border-radius:8px; margin-bottom:16px; }
+    .external-box a { color:#1d4ed8; font-weight:600; word-break:break-all; }
+    .small { font-size:12px; color:var(--muted); line-height:1.5; }
+    code { background:#f3f4f6; padding:1px 5px; border-radius:4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1 id="examTitle">Online Exam</h1>
+      <div id="examSub" class="muted" style="color:#9ca3af; margin-top:4px;">Proctored session — activity is monitored</div>
+    </div>
+    <div class="topbar-actions">
+      <span class="status-pill"><span id="statusDot" class="dot"></span><span id="statusText">On exam page</span></span>
+      <a class="link" href="/lecturer.html" target="_blank">Lecturer dashboard</a>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="card">
+      <div id="awayBanner" class="banner">You left the exam page. This event has been flagged and reported to the lecturer.</div>
+      <div class="notice">
+        <strong>Monitoring notice:</strong> This session detects when you leave/switch tabs, lose focus, copy/cut/paste, and common screenshot/print shortcuts.
+        Events are flagged in real time to the lecturer dashboard for this exam session.
+        <div class="small" style="margin-top:8px; color:#92400e;">
+          <strong>External exam limitation:</strong> if your exam opens on another site (e.g. Moodle/Google Forms), the browser only allows this wrapper to detect leaving/returning to this tab and actions on this page. It cannot see inside the other site's page unless that site includes the proctor embed script.
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="studentName">Student name</label>
+          <input id="studentName" type="text" placeholder="e.g. Jane Doe" />
+        </div>
+        <div>
+          <label for="studentId">Student ID</label>
+          <input id="studentId" type="text" placeholder="e.g. S12345" />
+        </div>
+        <div style="align-self:flex-end; flex:0 0 auto;">
+          <button id="startBtn">Start exam session</button>
+        </div>
+      </div>
+      <div id="examInfo" class="small" style="margin-bottom:10px;"></div>
+
+      <div id="externalArea" style="display:none;">
+        <div class="external-box">
+          <div style="font-weight:600; margin-bottom:6px;">External exam link (Moodle / Google Forms / other)</div>
+          <div class="small" style="margin-bottom:8px;">Open the exam below. Keep this proctor tab open — switching away or leaving this tab is flagged.</div>
+          <a id="externalLink" href="#" target="_blank" rel="noopener">Open exam</a>
+          <div style="margin-top:10px;">
+            <button id="openExternalBtn" class="secondary" type="button">Open exam in new tab</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="examArea" style="display:none;">
+        <h2>Exam questions</h2>
+        <div id="questionsContainer"></div>
+        <div style="margin-top:16px; display:flex; gap:10px; align-items:center;">
+          <button id="submitBtn">Submit answers</button>
+          <span id="submitMsg" class="muted"></span>
+        </div>
+      </div>
+      <div id="notStarted" class="muted">Enter your name and student ID, then start the session to begin.</div>
+    </div>
+
+  </div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const examId = params.get('examId') || 'demo-exam';
+    const token = params.get('token') || '';
+
+    const state = {
+      started: false,
+      studentId: '',
+      studentName: '',
+      exam: null,
+      token,
+      awayStart: null,
+      layoutBaseW: null,
+      layoutBaseH: null,
+      lastLayoutType: '',
+      lastLayoutAt: 0,
+    };
+
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const awayBanner = document.getElementById('awayBanner');
+    const startBtn = document.getElementById('startBtn');
+    const submitBtn = document.getElementById('submitBtn');
+
+    function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+    function setStatus(away) {
+      statusDot.classList.toggle('away', !!away);
+      statusText.textContent = away ? 'Away from exam page' : 'On exam page';
+      awayBanner.classList.toggle('show', !!away);
+    }
+
+    async function sendFlag(type, detail, severity) {
+      if (!state.started) return;
+      try {
+        await fetch('/api/public/flags', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            examId,
+            token: state.token,
+            studentId: state.studentId,
+            studentName: state.studentName,
+            type, detail, severity: severity || 'warning', source: 'wrapper'
+          })
+        });
+      } catch (e) { console.error('Failed to send flag', e); }
+    }
+
+    async function registerStudent() {
+      await fetch('/api/public/students/register', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ examId, token: state.token, studentId: state.studentId, studentName: state.studentName })
+      });
+    }
+
+    function renderQuestions(questions) {
+      const container = document.getElementById('questionsContainer');
+      const list = (questions && questions.length) ? questions : [
+        '1. Explain the difference between RAM and ROM. (5 marks)',
+        '2. What is an operating system? Give two examples. (5 marks)',
+        '3. Describe one advantage and one disadvantage of cloud computing. (4 marks)',
+      ];
+      container.innerHTML = list.map((q, i) =>
+        '<div class="question">' +
+          '<div class="q-title">' + escapeHtml(q) + '</div>' +
+          '<textarea id="q' + i + '" placeholder="Type your answer here..."></textarea>' +
+        '</div>'
+      ).join('');
+    }
+
+    async function loadExam() {
+      try {
+        const url = '/api/public/exams/' + encodeURIComponent(examId) + (state.token ? '?token=' + encodeURIComponent(state.token) : '');
+        const res = await fetch(url);
+        if (!res.ok) {
+          const msg = res.status === 403 ? 'This student link is invalid or has expired. Ask your lecturer for a new one.' : 'Exam session not found. Ask your lecturer for the correct link.';
+          document.getElementById('examInfo').innerHTML = '<span style="color:#dc2626;">' + msg + '</span>';
+          startBtn.disabled = true;
+          return;
+        }
+        const data = await res.json();
+        state.exam = data.exam;
+        if (data.student) {
+          state.studentId = data.student.studentId;
+          state.studentName = data.student.studentName;
+          document.getElementById('studentId').value = state.studentId;
+          document.getElementById('studentName').value = state.studentName;
+          document.getElementById('studentId').readOnly = true;
+          document.getElementById('studentName').readOnly = true;
+        }
+        document.getElementById('examTitle').textContent = state.exam.name || 'Online Exam';
+        document.getElementById('examSub').textContent = 'Proctored session — ' + (state.exam.platform || 'exam') + ' — activity is monitored';
+        document.getElementById('examInfo').innerHTML = 'Exam session: <strong>' + escapeHtml(state.exam.name) + '</strong> (' + escapeHtml(examId) + ')' + (data.student ? ' · <strong>' + escapeHtml(state.studentName) + '</strong>' : '');
+        if (state.exam.examUrl) {
+          const a = document.getElementById('externalLink');
+          a.href = state.exam.examUrl;
+          a.textContent = state.exam.examUrl;
+          document.getElementById('externalArea').style.display = 'block';
+          document.getElementById('examArea').style.display = 'none'; // external exam uses wrapper mode
+          document.getElementById('openExternalBtn').onclick = () => {
+            window.open(state.exam.examUrl, '_blank', 'noopener');
+            sendFlag('opened_external_exam', 'Student opened the external exam URL from the proctor wrapper.', 'info');
+          };
+        } else {
+          // Hosted exam: render the lecturer's questions.
+          document.getElementById('externalArea').style.display = 'none';
+          renderQuestions(state.exam.questions);
+        }
+      } catch (e) {
+        document.getElementById('examInfo').textContent = 'Could not load exam details (demo mode).';
+      }
+    }
+
+    startBtn.addEventListener('click', async () => {
+      const name = document.getElementById('studentName').value.trim();
+      const id = document.getElementById('studentId').value.trim();
+      if (!name || !id) { alert('Please enter both student name and student ID.'); return; }
+      state.studentName = name;
+      state.studentId = id;
+      state.started = true;
+      state.layoutBaseW = window.outerWidth || window.innerWidth || 0;
+      state.layoutBaseH = window.outerHeight || window.innerHeight || 0;
+      startBtn.disabled = true;
+      startBtn.textContent = 'Session active';
+      document.getElementById('notStarted').style.display = 'none';
+      if (state.exam && state.exam.examUrl) {
+        document.getElementById('externalArea').style.display = 'block';
+      } else {
+        document.getElementById('examArea').style.display = 'block';
+      }
+      await registerStudent();
+      await sendFlag('session_started', 'Student started the proctored exam session.', 'info');
+      setInterval(() => {
+        if (!state.started) return;
+        fetch('/api/public/students/heartbeat', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ examId, token: state.token, studentId: state.studentId }) }).catch(()=>{});
+      }, 15000);
+    });
+
+    // Detection
+    document.addEventListener('visibilitychange', () => {
+      if (!state.started) return;
+      if (document.hidden) {
+        state.awayStart = Date.now();
+        setStatus(true);
+        sendFlag('tab_switch', 'Student left or switched away from the exam tab (page hidden).', 'danger');
+      } else {
+        const awayMs = state.awayStart ? (Date.now() - state.awayStart) : 0;
+        state.awayStart = null;
+        setStatus(false);
+        sendFlag('returned_to_tab', 'Student returned to the exam tab after ' + Math.round(awayMs/1000) + 's away.', 'warning');
+      }
+    });
+    window.addEventListener('blur', () => {
+      if (!state.started || document.hidden) return;
+      setStatus(true);
+      sendFlag('window_blur', 'Exam window lost focus — student may have switched to another tab/window or split the screen.', 'warning');
+    });
+    window.addEventListener('focus', () => { if (!state.started) return; if (!document.hidden) setStatus(false); });
+    document.addEventListener('copy', (e) => { if (!state.started) return; const sel=(window.getSelection&&window.getSelection().toString())||''; const t=e.target&&e.target.id?('#'+e.target.id):(e.target?.tagName||'page'); sendFlag('copy','Copied content'+(sel.length?' ('+sel.length+' chars)':'')+' from '+t+'.','warning'); });
+    document.addEventListener('cut', (e) => { if (!state.started) return; const t=e.target&&e.target.id?('#'+e.target.id):(e.target?.tagName||'page'); sendFlag('cut','Cut content from '+t+'.','warning'); });
+    document.addEventListener('paste', (e) => { if (!state.started) return; const t=e.target&&e.target.id?('#'+e.target.id):(e.target?.tagName||'page'); const text=(e.clipboardData&&e.clipboardData.getData('text'))||''; const preview=text.slice(0,60).replace(/\s+/g,' ').trim(); sendFlag('paste','Pasted content ('+text.length+' chars) into '+t+(preview?': "'+preview+(text.length>60?'..."':'"'):'')+'.','danger'); });
+
+    function isMac(){ return navigator.platform.toUpperCase().indexOf('MAC') >= 0; }
+    document.addEventListener('keydown', (e) => {
+      if (!state.started) return;
+      const key = e.key || '';
+      if (key === 'PrintScreen') { sendFlag('screenshot','Pressed Print Screen key (screenshot attempt).','danger'); return; }
+      if (isMac() && e.metaKey && e.shiftKey && ['3','4','5','$','%','^'].includes(key)) { sendFlag('screenshot','Pressed macOS screenshot shortcut (Cmd+Shift+'+key+').','danger'); return; }
+      if (!isMac() && e.metaKey && e.shiftKey && key.toLowerCase() === 's') { sendFlag('screenshot','Pressed Windows snipping shortcut (Win+Shift+S).','danger'); return; }
+      if ((e.ctrlKey || e.metaKey) && key.toLowerCase() === 'p') { sendFlag('print_attempt','Pressed print shortcut (Ctrl/Cmd+P).','warning'); }
+    });
+    document.addEventListener('keyup', (e) => { if (!state.started) return; if (e.key === 'PrintScreen') sendFlag('screenshot','Print Screen key detected (screenshot attempt).','danger'); });
+    document.addEventListener('contextmenu', () => { if (!state.started) return; sendFlag('context_menu','Opened context menu (right-click) on the exam page.','info'); });
+
+    // --- Split-screen / window-resize detection ---
+    function checkLayout() {
+      if (!state.started) return;
+      const w = window.outerWidth || window.innerWidth || 0;
+      const h = window.outerHeight || window.innerHeight || 0;
+      const sw = screen.availWidth || screen.width || 1;
+      const sh = screen.availHeight || screen.height || 1;
+      const wr = w / sw;
+      const hr = h / sh;
+      let type = '';
+      let detail = '';
+      if (wr <= 0.62 && hr >= 0.45) {
+        type = 'split_screen';
+        detail = 'Exam window appears side-by-side with another window (width ' + w + 'px of ' + sw + 'px, height ' + h + 'px).';
+      } else if (hr <= 0.58 && wr >= 0.55) {
+        type = 'split_screen';
+        detail = 'Exam window appears stacked/split (height ' + h + 'px of ' + sh + 'px, width ' + w + 'px).';
+      } else if (state.layoutBaseW && state.layoutBaseH && (Math.abs(w - state.layoutBaseW) / state.layoutBaseW > 0.3 || Math.abs(h - state.layoutBaseH) / state.layoutBaseH > 0.3)) {
+        type = 'window_resized';
+        detail = 'Exam window resized significantly from ' + state.layoutBaseW + 'x' + state.layoutBaseH + ' to ' + w + 'x' + h + '.';
+      }
+      const now = Date.now();
+      if (type && type !== state.lastLayoutType && now - state.lastLayoutAt > 8000) {
+        state.lastLayoutType = type;
+        state.lastLayoutAt = now;
+        sendFlag(type, detail, type === 'split_screen' ? 'danger' : 'warning');
+      } else if (!type) {
+        state.lastLayoutType = '';
+      }
+    }
+
+    let resizeTimer = null;
+    function onResize() {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(checkLayout, 900);
+    }
+    window.addEventListener('resize', onResize);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
+
+    window.addEventListener('beforeunload', () => { if (!state.started) return; // best-effort (may not complete)
+      try { navigator.sendBeacon('/api/public/flags', new Blob([JSON.stringify({ examId, token: state.token, studentId: state.studentId, studentName: state.studentName, type:'page_unload', detail:'Student attempted to close or navigate away from the exam page.', severity:'danger', source:'wrapper' })], {type:'application/json'})); } catch {}
+    });
+
+    submitBtn.addEventListener('click', async () => {
+      const fields = [...document.querySelectorAll('#questionsContainer textarea')];
+      const answers = fields.map((t) => t.value);
+      const answered = answers.filter((a) => a.trim()).length;
+      try {
+        await fetch('/api/public/submissions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            examId,
+            token: state.token,
+            studentId: state.studentId,
+            studentName: state.studentName,
+            answers,
+          }),
+        });
+      } catch (e) {
+        console.error('Failed to store answers', e);
+      }
+      await sendFlag('submission','Student submitted exam answers (' + answered + ' answered).','info');
+      document.getElementById('submitMsg').textContent = 'Submitted.';
+      submitBtn.disabled = true;
+    });
+
+    loadExam();
+  </script>
+</body>
+</html>

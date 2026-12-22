@@ -1,0 +1,12 @@
+# Example reverse proxy with automatic HTTPS.
+# Replace exam.yourdomain.com with your real domain pointing at this server.
+exam.yourdomain.com {
+	encode gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options SAMEORIGIN
+		-Server
+	}
+	reverse_proxy 127.0.0.1:3000
+}
