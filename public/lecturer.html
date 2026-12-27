@@ -405,10 +405,12 @@
       el.innerHTML = list.map(s => {
         const sFlags = allFlags.filter(f => f.examId === s.examId && f.studentId === s.studentId);
         const lastFlag = sFlags[sFlags.length - 1];
-        const isAway = lastFlag && ['tab_switch','window_blur','page_unload'].includes(lastFlag.type);
+        const isTerminated = s.status === 'terminated';
+        const isAway = !isTerminated && lastFlag && ['tab_switch','window_blur','page_unload'].includes(lastFlag.type);
+        const label = isTerminated ? 'Terminated' : (isAway ? 'Away' : (s.status === 'active' ? 'Active' : (s.status || 'Unknown')));
         return '<li style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;">' +
           '<div><div class="s-name">'+esc(s.name||s.studentId)+'</div><div class="s-meta">'+esc(s.studentId)+' · '+sFlags.length+' flag(s) · last seen '+esc(fmtTime(s.lastSeen))+'</div></div>' +
-          '<span class="s-status '+(isAway?'away':'')+'">'+(isAway?'Away':'Active')+'</span>' +
+          '<span class="s-status '+((isTerminated || isAway)?'away':'')+'">'+esc(label)+'</span>' +
         '</li>';
       }).join('');
     }
@@ -542,7 +544,21 @@
     }
     function upsertStudent(s) {
       const i = allStudents.findIndex(x => x.examId===s.examId && x.studentId===s.studentId);
-      if (i >= 0) allStudents[i] = s; else allStudents.push(s);
+      if (i >= 0) {
+        const previous = allStudents[i];
+        // Terminal status is sticky: later events must not show this student as active.
+        allStudents[i] = {
+          ...previous,
+          ...s,
+          ...(previous.status === 'terminated' ? {
+            status: 'terminated',
+            terminatedAt: previous.terminatedAt || s.terminatedAt,
+            terminationReason: previous.terminationReason || s.terminationReason
+          } : {})
+        };
+      } else {
+        allStudents.push(s);
+      }
     }
 
     function upsertSubmission(s) {
@@ -568,7 +584,14 @@
           allFlags.push(msg.flag);
           if (msg.exam) upsertExam(msg.exam);
           const f = msg.flag;
-          upsertStudent({ examId:f.examId, studentId:f.studentId, name:f.studentName, status:'active', lastSeen:f.time });
+          const existingStudent = allStudents.find(s => s.examId === f.examId && s.studentId === f.studentId);
+          upsertStudent({
+            examId:f.examId,
+            studentId:f.studentId,
+            name:f.studentName || existingStudent?.name || f.studentId,
+            status: existingStudent?.status || 'active',
+            lastSeen:f.time
+          });
           renderAll();
         } else if (msg.type === 'exam') {
           upsertExam(msg.exam); renderAll();
