@@ -62,6 +62,12 @@
   <div class="wrap">
     <div class="card">
       <div id="awayBanner" class="banner">You left the exam page. This event has been flagged and reported to the lecturer.</div>
+      <div id="fullscreenBanner" class="banner" role="alert">
+        You exited fullscreen mode. This event has been reported to your lecturer.
+        <button id="reenterFullscreenBtn" type="button" style="margin-left:10px;">
+          Return to fullscreen
+        </button>
+      </div>
       <div class="notice">
         <strong>Monitoring notice:</strong> This session detects when you leave/switch tabs, lose focus, copy/cut/paste, and common screenshot/print shortcuts.
         Events are flagged in real time to the lecturer dashboard for this exam session.
@@ -130,6 +136,8 @@
     const statusDot = document.getElementById('statusDot');
     const statusText = document.getElementById('statusText');
     const awayBanner = document.getElementById('awayBanner');
+    const fullscreenBanner = document.getElementById('fullscreenBanner');
+    const reenterFullscreenBtn = document.getElementById('reenterFullscreenBtn');
     const startBtn = document.getElementById('startBtn');
     const submitBtn = document.getElementById('submitBtn');
 
@@ -226,26 +234,87 @@
     startBtn.addEventListener('click', async () => {
       const name = document.getElementById('studentName').value.trim();
       const id = document.getElementById('studentId').value.trim();
-      if (!name || !id) { alert('Please enter both student name and student ID.'); return; }
+
+      if (!name || !id) {
+        alert('Please enter both student name and student ID.');
+        return;
+      }
+
+      // Browsers require fullscreen to be requested directly from a user action.
+      if (!document.fullscreenEnabled || !document.documentElement.requestFullscreen) {
+        alert('Fullscreen is not available in this browser or browsing context. Please use a supported browser and try again.');
+        return;
+      }
+
+      try {
+        await document.documentElement.requestFullscreen();
+      } catch (error) {
+        alert('Fullscreen was not granted. Please allow fullscreen and try again.');
+        console.error('Fullscreen error:', error);
+        return;
+      }
+
       state.studentName = name;
       state.studentId = id;
       state.started = true;
       state.layoutBaseW = window.outerWidth || window.innerWidth || 0;
       state.layoutBaseH = window.outerHeight || window.innerHeight || 0;
+
       startBtn.disabled = true;
       startBtn.textContent = 'Session active';
       document.getElementById('notStarted').style.display = 'none';
+
       if (state.exam && state.exam.examUrl) {
         document.getElementById('externalArea').style.display = 'block';
       } else {
         document.getElementById('examArea').style.display = 'block';
       }
+
       await registerStudent();
-      await sendFlag('session_started', 'Student started the proctored exam session.', 'info');
+      await sendFlag('session_started', 'Student started the proctored exam session in fullscreen mode.', 'info');
+
       setInterval(() => {
         if (!state.started) return;
-        fetch('/api/public/students/heartbeat', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ examId, token: state.token, studentId: state.studentId }) }).catch(()=>{});
+        fetch('/api/public/students/heartbeat', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            examId,
+            token: state.token,
+            studentId: state.studentId
+          })
+        }).catch(() => {});
       }, 15000);
+    });
+
+    // Record fullscreen exits and entries after the exam session has started.
+    document.addEventListener('fullscreenchange', () => {
+      if (!state.started) return;
+
+      if (!document.fullscreenElement) {
+        fullscreenBanner.classList.add('show');
+        sendFlag(
+          'fullscreen_exit',
+          'Student exited browser fullscreen mode.',
+          'danger'
+        );
+      } else {
+        fullscreenBanner.classList.remove('show');
+        sendFlag(
+          'fullscreen_enter',
+          'Student re-entered browser fullscreen mode.',
+          'info'
+        );
+      }
+    });
+
+    reenterFullscreenBtn.addEventListener('click', async () => {
+      try {
+        await document.documentElement.requestFullscreen();
+      } catch (error) {
+        alert('Could not re-enter fullscreen. Please click the button again and allow fullscreen.');
+        console.error('Fullscreen re-entry error:', error);
+      }
     });
 
     // Detection

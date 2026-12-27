@@ -32,9 +32,9 @@ const studentTokens = new Map(); // token -> { examId, studentId, studentName }
 const submissions = new Map(); // key `${examId}:${studentId}` -> graded submission
 
 const CLIENT_IP = (req) => req.ip || req.socket.remoteAddress || 'unknown';
-const ALLOWED_TYPES = new Set(['session_started','tab_switch','returned_to_tab','window_blur','split_screen','window_resized','copy','cut','paste','screenshot','print_attempt','context_menu','large_selection','page_unload','submission','opened_external_exam']);
+const ALLOWED_TYPES = new Set(['session_started','tab_switch','returned_to_tab','window_blur','split_screen','window_resized','copy','cut','paste','screenshot','print_attempt','context_menu','large_selection','page_unload','submission','opened_external_exam','fullscreen_exit','fullscreen_enter']);
 const ALLOWED_SEVERITIES = new Set(['danger','warning','info']);
-const VIOLATION_TYPES = new Set(['tab_switch','window_blur','split_screen','window_resized','copy','cut','paste','screenshot','print_attempt','page_unload']);
+const VIOLATION_TYPES = new Set(['tab_switch','window_blur','split_screen','window_resized','copy','cut','paste','screenshot','print_attempt','page_unload','fullscreen_exit']);
 
 function rateLimit(key, max, windowMs) {
   const now = Date.now();
