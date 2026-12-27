@@ -33,8 +33,12 @@ const submissions = new Map(); // key `${examId}:${studentId}` -> graded submiss
 
 const CLIENT_IP = (req) => req.ip || req.socket.remoteAddress || 'unknown';
 const ALLOWED_TYPES = new Set(['session_started','tab_switch','returned_to_tab','window_blur','split_screen','window_resized','copy','cut','paste','screenshot','print_attempt','context_menu','large_selection','page_unload','submission','opened_external_exam']);
-const ALLOWED_SEVERITIES = new Set(['danger','warning','info']);
 const VIOLATION_TYPES = new Set(['tab_switch','window_blur','split_screen','window_resized','copy','cut','paste','screenshot','print_attempt','page_unload']);
+function severityForEvent(type) {
+  if (VIOLATION_TYPES.has(type)) return 'danger';
+  if (type === 'returned_to_tab') return 'warning';
+  return 'info';
+}
 
 function rateLimit(key, max, windowMs) {
   const now = Date.now();
@@ -353,7 +357,7 @@ app.post('/api/public/flags', (req, res) => {
   if (resolved.error) return res.status(resolved.status).json({ error: resolved.error });
   const type = cleanText(body.type, 40);
   if (!ALLOWED_TYPES.has(type)) return res.status(400).json({ error: 'Unknown event type' });
-  const severity = ALLOWED_SEVERITIES.has(cleanText(body.severity, 20)) ? cleanText(body.severity, 20) : 'warning';
+  const severity = severityForEvent(type);
   const { exam, studentId, studentName } = resolved;
   const key = `${exam.id}:${studentId}`;
   const name = studentName || students.get(key)?.name || studentId;
