@@ -32,9 +32,9 @@ const studentTokens = new Map(); // token -> { examId, studentId, studentName }
 const submissions = new Map(); // key `${examId}:${studentId}` -> graded submission
 
 const CLIENT_IP = (req) => req.ip || req.socket.remoteAddress || 'unknown';
-const ALLOWED_TYPES = new Set(['session_started','tab_switch','returned_to_tab','window_blur','split_screen','window_resized','copy','cut','paste','screenshot','print_attempt','context_menu','large_selection','page_unload','submission','opened_external_exam']);
+const ALLOWED_TYPES = new Set(['session_started','tab_switch','returned_to_tab','window_blur','split_screen','window_resized','copy','cut','paste','screenshot','print_attempt','context_menu','large_selection','page_unload','submission','opened_external_exam','fullscreen_exit','fullscreen_enter']);
 const ALLOWED_SEVERITIES = new Set(['danger','warning','info']);
-const VIOLATION_TYPES = new Set(['tab_switch','window_blur','split_screen','window_resized','copy','cut','paste','screenshot','print_attempt','page_unload']);
+const VIOLATION_TYPES = new Set(['tab_switch','window_blur','split_screen','window_resized','copy','cut','paste','screenshot','print_attempt','page_unload','fullscreen_exit']);
 
 function rateLimit(key, max, windowMs) {
   const now = Date.now();
@@ -318,10 +318,15 @@ app.post('/api/public/students/register', (req, res) => {
   if (resolved.error) return res.status(resolved.status).json({ error: resolved.error });
   const { exam, studentId, studentName } = resolved;
   const key = `${exam.id}:${studentId}`;
+  const existing = students.get(key);
+  if (existing?.status === 'terminated') {
+    return res.status(403).json({ error: 'Exam attempt terminated', terminated: true });
+  }
   const record = {
+    ...(existing || {}),
     examId: exam.id,
     studentId,
-    name: studentName || studentId,
+    name: studentName || existing?.name || studentId,
     status: 'active',
     lastSeen: new Date().toISOString(),
   };
@@ -336,11 +341,29 @@ app.post('/api/public/students/heartbeat', (req, res) => {
   if (resolved.error) return res.status(resolved.status).json({ error: resolved.error });
   const key = `${resolved.exam.id}:${resolved.studentId}`;
   const s = students.get(key);
+  if (s?.status === 'terminated') {
+    return res.status(403).json({ error: 'Exam attempt terminated', terminated: true });
+  }
   if (s) {
     s.lastSeen = new Date().toISOString();
     s.status = 'active';
   }
   res.json({ ok: true });
+});
+
+// The student page checks this endpoint after it becomes visible again.
+app.post('/api/public/students/status', (req, res) => {
+  const body = req.body || {};
+  const resolved = resolveStudent(req, body);
+  if (resolved.error) return res.status(resolved.status).json({ error: resolved.error });
+  const key = `${resolved.exam.id}:${resolved.studentId}`;
+  const student = students.get(key);
+  res.json({
+    ok: true,
+    terminated: student?.status === 'terminated',
+    status: student?.status || 'not_registered',
+    terminatedAt: student?.terminatedAt || null,
+  });
 });
 
 app.post('/api/public/flags', (req, res) => {
@@ -353,17 +376,39 @@ app.post('/api/public/flags', (req, res) => {
   if (resolved.error) return res.status(resolved.status).json({ error: resolved.error });
   const type = cleanText(body.type, 40);
   if (!ALLOWED_TYPES.has(type)) return res.status(400).json({ error: 'Unknown event type' });
-  const severity = ALLOWED_SEVERITIES.has(cleanText(body.severity, 20)) ? cleanText(body.severity, 20) : 'warning';
   const { exam, studentId, studentName } = resolved;
   const key = `${exam.id}:${studentId}`;
-  const name = studentName || students.get(key)?.name || studentId;
-  students.set(key, {
+  const existing = students.get(key);
+  const name = studentName || existing?.name || studentId;
+
+  // A terminated attempt can never be made active by a later browser event.
+  if (existing?.status === 'terminated') {
+    if (type === 'tab_switch') return res.json({ ok: true, terminated: true });
+    return res.status(403).json({ error: 'Exam attempt terminated', terminated: true });
+  }
+
+  const now = new Date().toISOString();
+  const terminating = type === 'tab_switch';
+  const studentRecord = {
+    ...(existing || {}),
     examId: exam.id,
     studentId,
     name,
-    status: 'active',
-    lastSeen: new Date().toISOString(),
-  });
+    status: terminating ? 'terminated' : (existing?.status || 'active'),
+    lastSeen: now,
+    ...(terminating ? { terminatedAt: now, terminationReason: 'tab_switch' } : {}),
+  };
+  students.set(key, studentRecord);
+  if (terminating) {
+    broadcastToLecturers({ type: 'student', student: studentRecord, exam: safeExam(exam) });
+  }
+
+  // The server, not the browser, determines the severity of a tab departure.
+  const requestedSeverity = cleanText(body.severity, 20);
+  const severity = terminating
+    ? 'danger'
+    : (ALLOWED_SEVERITIES.has(requestedSeverity) ? requestedSeverity : 'warning');
+
   const record = addFlag({
     examId: exam.id,
     studentId,
@@ -373,7 +418,7 @@ app.post('/api/public/flags', (req, res) => {
     severity,
     source: cleanText(body.source, 20) || 'wrapper',
   });
-  res.json({ ok: true, flag: record });
+  res.json({ ok: true, flag: record, terminated: terminating });
 });
 
 // Store answers and grade them (lecturer-only results).
@@ -382,6 +427,10 @@ app.post('/api/public/submissions', (req, res) => {
   const resolved = resolveStudent(req, body);
   if (resolved.error) return res.status(resolved.status).json({ error: resolved.error });
   const { exam, studentId, studentName } = resolved;
+  const existingStudent = students.get(`${exam.id}:${studentId}`);
+  if (existingStudent?.status === 'terminated') {
+    return res.status(403).json({ error: 'Exam attempt terminated; submission rejected', terminated: true });
+  }
   const answers = Array.isArray(body.answers) ? body.answers : [];
   if (!exam.questions || exam.questions.length === 0) {
     return res.status(400).json({ error: 'This exam has no hosted questions to submit' });

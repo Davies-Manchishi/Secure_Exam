@@ -62,6 +62,16 @@
   <div class="wrap">
     <div class="card">
       <div id="awayBanner" class="banner">You left the exam page. This event has been flagged and reported to the lecturer.</div>
+      <div id="terminatedBanner" class="banner" role="alert" style="background:#7f1d1d;color:#fff;border-color:#991b1b;">
+        <strong>EXAM ATTEMPT TERMINATED</strong>
+        <div style="margin-top:6px;">The exam page was left after the session started. Your attempt has ended and further submissions are blocked. Contact your lecturer.</div>
+      </div>
+      <div id="fullscreenBanner" class="banner" role="alert">
+        You exited fullscreen mode. This event has been reported to your lecturer.
+        <button id="reenterFullscreenBtn" type="button" style="margin-left:10px;">
+          Return to fullscreen
+        </button>
+      </div>
       <div class="notice">
         <strong>Monitoring notice:</strong> This session detects when you leave/switch tabs, lose focus, copy/cut/paste, and common screenshot/print shortcuts.
         Events are flagged in real time to the lecturer dashboard for this exam session.
@@ -116,6 +126,8 @@
 
     const state = {
       started: false,
+      terminated: false,
+      heartbeatTimer: null,
       studentId: '',
       studentName: '',
       exam: null,
@@ -130,19 +142,59 @@
     const statusDot = document.getElementById('statusDot');
     const statusText = document.getElementById('statusText');
     const awayBanner = document.getElementById('awayBanner');
+    const terminatedBanner = document.getElementById('terminatedBanner');
+    const fullscreenBanner = document.getElementById('fullscreenBanner');
+    const reenterFullscreenBtn = document.getElementById('reenterFullscreenBtn');
     const startBtn = document.getElementById('startBtn');
     const submitBtn = document.getElementById('submitBtn');
 
     function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
     function setStatus(away) {
+      if (state.terminated) return;
       statusDot.classList.toggle('away', !!away);
       statusText.textContent = away ? 'Away from exam page' : 'On exam page';
       awayBanner.classList.toggle('show', !!away);
     }
 
+    function showTerminated() {
+      if (state.terminated) return;
+      state.terminated = true;
+      state.started = false;
+      if (state.heartbeatTimer) clearInterval(state.heartbeatTimer);
+      state.heartbeatTimer = null;
+      statusDot.classList.add('away');
+      statusText.textContent = 'Attempt terminated';
+      awayBanner.classList.remove('show');
+      fullscreenBanner.classList.remove('show');
+      terminatedBanner.classList.add('show');
+      startBtn.disabled = true;
+      submitBtn.disabled = true;
+      reenterFullscreenBtn.disabled = true;
+      document.querySelectorAll('#examArea textarea, #studentName, #studentId, #openExternalBtn').forEach(el => { el.disabled = true; });
+      startBtn.textContent = 'Attempt terminated';
+      document.getElementById('submitMsg').textContent = 'Attempt terminated. Contact your lecturer.';
+      document.getElementById('notStarted').style.display = 'none';
+      document.getElementById('examArea').style.display = 'block';
+    }
+
+    async function checkAttemptStatus() {
+      try {
+        const response = await fetch('/api/public/students/status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ examId, token: state.token, studentId: state.studentId, studentName: state.studentName })
+        });
+        if (response.status === 403) { showTerminated(); return true; }
+        if (!response.ok) return false;
+        const data = await response.json();
+        if (data.terminated) { showTerminated(); return true; }
+      } catch (error) { console.warn('Could not verify attempt status:', error); }
+      return state.terminated;
+    }
+
     async function sendFlag(type, detail, severity) {
-      if (!state.started) return;
+      if (!state.started || state.terminated) return;
       try {
         await fetch('/api/public/flags', {
           method: 'POST',
@@ -159,10 +211,13 @@
     }
 
     async function registerStudent() {
-      await fetch('/api/public/students/register', {
+      const response = await fetch('/api/public/students/register', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ examId, token: state.token, studentId: state.studentId, studentName: state.studentName })
       });
+      if (response.status === 403) { showTerminated(); return false; }
+      if (!response.ok) throw new Error('Student registration failed (' + response.status + ')');
+      return true;
     }
 
     function renderQuestions(questions) {
@@ -226,36 +281,134 @@
     startBtn.addEventListener('click', async () => {
       const name = document.getElementById('studentName').value.trim();
       const id = document.getElementById('studentId').value.trim();
-      if (!name || !id) { alert('Please enter both student name and student ID.'); return; }
+
+      if (!name || !id) {
+        alert('Please enter both student name and student ID.');
+        return;
+      }
+      if (state.exam && state.exam.examUrl) {
+        alert('Strict first-tab-departure termination is not supported by the external-exam new-tab workflow. Use a hosted exam for this policy.');
+        return;
+      }
+      if (state.terminated) return;
+
+      // Browsers require fullscreen to be requested directly from a user action.
+      if (!document.fullscreenEnabled || !document.documentElement.requestFullscreen) {
+        alert('Fullscreen is not available in this browser or browsing context. Please use a supported browser and try again.');
+        return;
+      }
+
+      try {
+        await document.documentElement.requestFullscreen();
+      } catch (error) {
+        alert('Fullscreen was not granted. Please allow fullscreen and try again.');
+        console.error('Fullscreen error:', error);
+        return;
+      }
+
       state.studentName = name;
       state.studentId = id;
+      if (await checkAttemptStatus()) return;
       state.started = true;
       state.layoutBaseW = window.outerWidth || window.innerWidth || 0;
       state.layoutBaseH = window.outerHeight || window.innerHeight || 0;
+
       startBtn.disabled = true;
       startBtn.textContent = 'Session active';
       document.getElementById('notStarted').style.display = 'none';
+
       if (state.exam && state.exam.examUrl) {
         document.getElementById('externalArea').style.display = 'block';
       } else {
         document.getElementById('examArea').style.display = 'block';
       }
-      await registerStudent();
-      await sendFlag('session_started', 'Student started the proctored exam session.', 'info');
-      setInterval(() => {
-        if (!state.started) return;
-        fetch('/api/public/students/heartbeat', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ examId, token: state.token, studentId: state.studentId }) }).catch(()=>{});
+
+      try {
+        const registered = await registerStudent();
+        if (!registered || state.terminated) return;
+      } catch (error) {
+        state.started = false;
+        alert('Could not register this exam attempt: ' + error.message);
+        return;
+      }
+      await sendFlag('session_started', 'Student started the proctored exam session in fullscreen mode.', 'info');
+
+      state.heartbeatTimer = setInterval(async () => {
+        if (!state.started || state.terminated) return;
+        try {
+          const response = await fetch('/api/public/students/heartbeat', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ examId, token: state.token, studentId: state.studentId })
+          });
+          if (response.status === 403) showTerminated();
+        } catch (error) { /* A temporary network failure is not itself proof of termination. */ }
       }, 15000);
+    });
+
+    // Record fullscreen exits and entries after the exam session has started.
+    document.addEventListener('fullscreenchange', () => {
+      if (!state.started) return;
+
+      if (!document.fullscreenElement) {
+        fullscreenBanner.classList.add('show');
+        sendFlag(
+          'fullscreen_exit',
+          'Student exited browser fullscreen mode.',
+          'danger'
+        );
+      } else {
+        fullscreenBanner.classList.remove('show');
+        sendFlag(
+          'fullscreen_enter',
+          'Student re-entered browser fullscreen mode.',
+          'info'
+        );
+      }
+    });
+
+    reenterFullscreenBtn.addEventListener('click', async () => {
+      try {
+        await document.documentElement.requestFullscreen();
+      } catch (error) {
+        alert('Could not re-enter fullscreen. Please click the button again and allow fullscreen.');
+        console.error('Fullscreen re-entry error:', error);
+      }
     });
 
     // Detection
     document.addEventListener('visibilitychange', () => {
-      if (!state.started) return;
       if (document.hidden) {
+        if (!state.started || state.terminated) return;
         state.awayStart = Date.now();
-        setStatus(true);
-        sendFlag('tab_switch', 'Student left or switched away from the exam tab (page hidden).', 'danger');
-      } else {
+        const payload = {
+          examId, token: state.token, studentId: state.studentId, studentName: state.studentName,
+          type: 'tab_switch',
+          detail: 'Student left or switched away from the exam tab (page hidden). First departure terminates this attempt.',
+          severity: 'danger',
+          source: 'wrapper'
+        };
+        // Lock this page immediately; sendBeacon is designed for page-hide reporting.
+        showTerminated();
+        try {
+          const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+          const queued = navigator.sendBeacon('/api/public/flags', blob);
+          if (!queued) {
+            fetch('/api/public/flags', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload), keepalive: true
+            }).catch(() => {});
+          }
+        } catch (error) {
+          fetch('/api/public/flags', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload), keepalive: true
+          }).catch(() => {});
+        }
+      } else if (state.terminated) {
+        // Returning never resumes the attempt; confirm the server has the terminal record.
+        checkAttemptStatus();
+      } else if (state.started) {
         const awayMs = state.awayStart ? (Date.now() - state.awayStart) : 0;
         state.awayStart = null;
         setStatus(false);
@@ -263,11 +416,11 @@
       }
     });
     window.addEventListener('blur', () => {
-      if (!state.started || document.hidden) return;
+      if (!state.started || state.terminated || document.hidden) return;
       setStatus(true);
       sendFlag('window_blur', 'Exam window lost focus — student may have switched to another tab/window or split the screen.', 'warning');
     });
-    window.addEventListener('focus', () => { if (!state.started) return; if (!document.hidden) setStatus(false); });
+    window.addEventListener('focus', () => { if (state.terminated || !state.started) return; if (!document.hidden) setStatus(false); });
     document.addEventListener('copy', (e) => { if (!state.started) return; const sel=(window.getSelection&&window.getSelection().toString())||''; const t=e.target&&e.target.id?('#'+e.target.id):(e.target?.tagName||'page'); sendFlag('copy','Copied content'+(sel.length?' ('+sel.length+' chars)':'')+' from '+t+'.','warning'); });
     document.addEventListener('cut', (e) => { if (!state.started) return; const t=e.target&&e.target.id?('#'+e.target.id):(e.target?.tagName||'page'); sendFlag('cut','Cut content from '+t+'.','warning'); });
     document.addEventListener('paste', (e) => { if (!state.started) return; const t=e.target&&e.target.id?('#'+e.target.id):(e.target?.tagName||'page'); const text=(e.clipboardData&&e.clipboardData.getData('text'))||''; const preview=text.slice(0,60).replace(/\s+/g,' ').trim(); sendFlag('paste','Pasted content ('+text.length+' chars) into '+t+(preview?': "'+preview+(text.length>60?'..."':'"'):'')+'.','danger'); });
@@ -331,8 +484,10 @@
       const fields = [...document.querySelectorAll('#questionsContainer textarea')];
       const answers = fields.map((t) => t.value);
       const answered = answers.filter((a) => a.trim()).length;
+      if (state.terminated || !state.started) return;
+      submitBtn.disabled = true;
       try {
-        await fetch('/api/public/submissions', {
+        const response = await fetch('/api/public/submissions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -343,12 +498,15 @@
             answers,
           }),
         });
+        if (response.status === 403) { showTerminated(); return; }
+        if (!response.ok) throw new Error('Submission failed (' + response.status + ')');
+        await sendFlag('submission','Student submitted exam answers (' + answered + ' answered).','info');
+        document.getElementById('submitMsg').textContent = 'Submitted.';
       } catch (e) {
         console.error('Failed to store answers', e);
+        document.getElementById('submitMsg').textContent = 'Submission failed. Please contact your lecturer.';
+        submitBtn.disabled = false;
       }
-      await sendFlag('submission','Student submitted exam answers (' + answered + ' answered).','info');
-      document.getElementById('submitMsg').textContent = 'Submitted.';
-      submitBtn.disabled = true;
     });
 
     loadExam();
